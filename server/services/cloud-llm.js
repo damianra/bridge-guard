@@ -1,13 +1,52 @@
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const MODE = process.env.CLOUD_LLM_MODE || 'devin';
+const TIMEOUT_MS = Number(process.env.DEVIN_TIMEOUT_MS || 120_000);
+const CLOUD_CWD = path.join(os.tmpdir(), 'bridgeguard-cloud');
+
+const SYSTEM_WRAPPER = `Sos el asistente de compras de una empresa. Respondé en español rioplatense, conciso (máximo 2 párrafos).
+El texto del usuario contiene placeholders como [TIPO_HASH] en lugar de datos sensibles reales — citálos verbatim cuando los menciones y nunca inventes sus valores.
+Si los placeholders no te alcanzan para un cálculo exacto, respondé en términos generales — NUNCA pidas los valores reales ni sugieras compartirlos.
+No uses herramientas ni leas archivos: respondé solo con el texto de la respuesta.
+
+Consulta del usuario:
+`;
+
+async function callDevinCLI(offuscatedText) {
+  await mkdir(CLOUD_CWD, { recursive: true });
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      'devin',
+      ['-p', '--respect-workspace-trust', 'false', '--', SYSTEM_WRAPPER + offuscatedText],
+      { cwd: CLOUD_CWD, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      reject(new Error(`devin timeout (${TIMEOUT_MS}ms)`));
+    }, TIMEOUT_MS);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('error', (e) => { clearTimeout(timer); reject(e); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) return reject(new Error(`devin exit ${code}: ${stderr.slice(0, 300)}`));
+      resolve(stdout.trim());
+    });
+  });
+}
 
 const pick = (map, type) =>
   [...map.keys()].find((p) => p.startsWith(`[${type}_`));
 
-export async function callCloudLLM(offuscatedText, map, context = {}) {
-  // Demo evidence: this is the exact payload a real cloud LLM would see.
-  console.log('[cloud-llm] payload saliente (ofuscado):\n' + offuscatedText);
+async function callSimulated(offuscatedText, map) {
   await sleep(800);
-
   const monto = pick(map, 'MONTO');
   const margen = pick(map, 'MARGEN');
   const sku = pick(map, 'SKU_MR');
@@ -37,6 +76,21 @@ export async function callCloudLLM(offuscatedText, map, context = {}) {
       'general es documentar la decisión y escalarla al responsable del área ' +
       'si involucra condiciones comerciales nuevas.';
   }
-
   return { response, urlProtocolo };
+}
+
+export async function callCloudLLM(offuscatedText, map, context = {}) {
+  // Demo evidence: this is the exact payload a real cloud LLM would see.
+  console.log('[cloud-llm] payload saliente (ofuscado):\n' + offuscatedText);
+
+  if (MODE === 'devin') {
+    try {
+      const response = await callDevinCLI(offuscatedText);
+      if (response) return { response, urlProtocolo: '' };
+      console.warn('[cloud-llm] devin vacío — fallback a simulado');
+    } catch (e) {
+      console.warn(`[cloud-llm] devin falló (${e.message}) — fallback a simulado`);
+    }
+  }
+  return callSimulated(offuscatedText, map);
 }

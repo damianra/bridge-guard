@@ -4,7 +4,7 @@
   "description": "PoC de modelo híbrido con semáforo de datos",
   "main": "index.js",
   "scripts": {
-    "test": "vitest run",
+    "test": "CLOUD_LLM_MODE=simulated vitest run",
     "dev": "vite",
     "api": "node server/index.js",
     "dev:api": "node --watch server/index.js",
