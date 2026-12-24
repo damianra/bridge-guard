@@ -5,7 +5,8 @@ let accessToken = null;
 
 const csrfCookie = () =>
   document.cookie
-    .split('; ')
+    .split(';')
+    .map((c) => c.trim())
     .find((c) => c.startsWith('mr_csrf='))
     ?.split('=')[1] ?? '';
 
@@ -42,16 +43,25 @@ export async function login(email, password) {
   return data.usuario;
 }
 
-export async function tryRefresh() {
-  const res = await fetch('/api/auth/refresh', {
-    method: 'POST',
-    headers: { 'X-CSRF-Token': csrfCookie() },
-    credentials: 'same-origin',
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  const data = await res.json();
-  accessToken = data.access_token;
-  return data.usuario;
+// Concurrent 401s share the same refresh cookie — a second POST with
+// the old token triggers the backend's family reuse-detection and
+// revokes the whole session. Dedupe: all callers await one refresh.
+let refreshEnCurso = null;
+export function tryRefresh() {
+  refreshEnCurso ??= (async () => {
+    const res = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfCookie() },
+      credentials: 'same-origin',
+    }).catch(() => null);
+    if (!res?.ok) return null;
+    const data = await res.json();
+    accessToken = data.access_token;
+    return data.usuario;
+  })().finally(() => {
+    refreshEnCurso = null;
+  });
+  return refreshEnCurso;
 }
 
 export async function logout() {

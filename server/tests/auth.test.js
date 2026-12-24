@@ -94,6 +94,37 @@ describe('POST /api/auth/refresh + /logout', () => {
     expect(cookieVal(res, 'mr_refresh')).not.toBe(refresh);
   });
 
+  it('un refresh token reutilizado revoca la familia', async () => {
+    const loginRes = await post('/api/auth/login', {
+      email: 'carlos.martinez@mercadorai.com',
+      password: 'demo-gerente-2026',
+    });
+    const refresh = cookieVal(loginRes, 'mr_refresh');
+    const csrf = cookieVal(loginRes, 'mr_csrf');
+
+    // Primer uso: rota OK. Reusar el mismo token viejo = robo detectado.
+    const first = await post('/api/auth/refresh', {}, {
+      'X-CSRF-Token': csrf,
+      Cookie: `mr_refresh=${refresh}`,
+    });
+    expect(first.status).toBe(200);
+
+    const replay = await post('/api/auth/refresh', {}, {
+      'X-CSRF-Token': csrf,
+      Cookie: `mr_refresh=${refresh}`,
+    });
+    expect(replay.status).toBe(401);
+
+    // La familia quedó revocada: ni el token nuevo sirve.
+    const csrf2 = cookieVal(first, 'mr_csrf');
+    const refresh2 = cookieVal(first, 'mr_refresh');
+    const dead = await post('/api/auth/refresh', {}, {
+      'X-CSRF-Token': csrf2,
+      Cookie: `mr_refresh=${refresh2}`,
+    });
+    expect(dead.status).toBe(401);
+  });
+
   it('refresh sin CSRF devuelve 403', async () => {
     const loginRes = await post('/api/auth/login', {
       email: 'admin@mercadorai.com',

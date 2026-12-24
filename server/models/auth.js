@@ -4,7 +4,7 @@
 // invalidation, opaque rotating refresh tokens (family reuse
 // detection), login lockout with timing-oracle dummy verify.
 
-import {
+import crypto, {
   createHash,
   randomBytes,
   scryptSync,
@@ -27,22 +27,38 @@ export function hashPassword(password) {
   return `$scrypt$${params}$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 
-// Constant-time verify. Malformed hash → false, never throws —
+// Constant-time verify. Supports $scrypt$ (native, emitted by
+// hashPassword) and $argon2id$ (legacy — the usuarios table is
+// shared with mercado-raiz). Malformed hash → false, never throws —
 // attacker can't distinguish "user without hash" from "bad password".
+const argon2Sync = crypto.argon2Sync;
 export function verifyPassword(password, stored) {
   const partes = String(stored ?? '').split('$');
   // ['', 'scrypt', 'N=…,r=…,p=…', saltB64, keyB64]
-  if (partes.length !== 5 || partes[1] !== 'scrypt') return false;
+  if (partes.length !== 5) return false;
   const params = Object.fromEntries(partes[2].split(',').map((kv) => kv.split('=')));
   const salt = Buffer.from(partes[3], 'base64');
   const esperado = Buffer.from(partes[4], 'base64');
   let key;
   try {
-    key = scryptSync(password, salt, esperado.length, {
-      N: Number(params.N),
-      r: Number(params.r),
-      p: Number(params.p),
-    });
+    if (partes[1] === 'scrypt') {
+      key = scryptSync(password, salt, esperado.length, {
+        N: Number(params.N),
+        r: Number(params.r),
+        p: Number(params.p),
+      });
+    } else if (partes[1] === 'argon2id' && argon2Sync) {
+      key = argon2Sync('argon2id', {
+        message: password,
+        nonce: salt,
+        parallelism: Number(params.p),
+        tagLength: esperado.length,
+        memory: Number(params.m),
+        passes: Number(params.t),
+      });
+    } else {
+      return false;
+    }
   } catch {
     return false;
   }

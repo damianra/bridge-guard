@@ -10,7 +10,12 @@ import { offuscator } from './utils/offuscator/engine.js';
 const PORT = process.env.PORT ?? 4000;
 const app = express();
 
-app.use(cors({ origin: true, credentials: true }));
+app.use(
+  cors({
+    origin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(','),
+    credentials: true,
+  }),
+);
 app.use(express.json());
 app.use('/api/auth', authRouter);
 app.use('/api/productos', productosRouter);

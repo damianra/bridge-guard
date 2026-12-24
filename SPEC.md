@@ -441,6 +441,12 @@ Port the mercado-raiz auth stack adapted to bridge-guard's `pg` pools:
   refresh-and-retry on 401, header shows user + logout
 - `JWT_SECRET` declared in `.env.example`; `jose` dependency added
 
+**Accepted gaps (deferred to FASE 4 hardening):** `/api/auth/login` has
+no per-IP rate limit — the per-account lockout (5 attempts → 15 min)
+mitigates targeted brute force, but distributed password-spraying
+remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
+origin (default `http://localhost:5173`).
+
 ## 8. Acceptance Criteria
 
 ### Functional
