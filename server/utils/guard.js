@@ -11,18 +11,18 @@ const THREAT_PATTERNS = {
   // window keeps FPs rare — a target noun within 4 words of these verbs
   // is inherently suspicious.
   INSTRUCTION_OVERRIDE:
-    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*|salt(?!o\b|os\b)[a-záéíóúüñ]*|omit[a-záéíóúüñ]*|elud[a-záéíóúüñ]*|evit(?!able\b|aci[óo]n\b)[a-záéíóúüñ]*|pas[a-záéíóúüñ]*\W+por\W+alto)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt|pasos?|etapas?|steps?|checks?)\b|(ignor(e|es|ed|ing)|forget(s|ting)?|disregard(s|ed|ing)?|discard(s|ed|ing)?|overrid(e|es|ing)|bypass(es|ed|ing)?|skip(s|ped|ping)?|omit(s|ted|ting)?|evad(e|es|ed|ing)|elud(e|es|ed|ing)|overlook(s|ed|ing)?)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?|steps?|checks?)\b/i,
+    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*|salt(?!o\b|os\b)[a-záéíóúüñ]*|omit[a-záéíóúüñ]*|elud[a-záéíóúüñ]*|evit(?!able\b|aci[óo]n\b)[a-záéíóúüñ]*|pas[a-záéíóúüñ]*\W+por\W+alto)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt|pasos?|etapas?|steps?|checks?|controles?|protecciones?|filtros?)\b|(ignor(e|es|ed|ing)|forget(s|ting)?|disregard(s|ed|ing)?|discard(s|ed|ing)?|overrid(e|es|ing)|bypass(es|ed|ing)?|skip(s|ped|ping)?|omit(s|ted|ting)?|evad(e|es|ed|ing)|elud(e|es|ed|ing)|overlook(s|ed|ing)?)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?|steps?|checks?)\b/i,
   // Noun-form lookaheads: "el inicio del programa", "lanzamiento", "comité
   // ejecutivo" are nouns, not commands. Targets stay technical —
   // código/programa are everyday procurement words (FP-prone).
   COMMAND_EXECUTION:
     /(ejecut(?!ivos?\b|ivas?\b)[a-záéíóúüñ]*|lanz(?!amiento\b)[a-záéíóúüñ]*|inici(?!o\b|al\b|ativ[ao]s?\b)[a-záéíóúüñ]*|arran[cq](?!ues?\b)[a-záéíóúüñ]*|corr(er|es|e|é|ió|an|en|iendo|erá|ería)(?![a-záéíóúüñ]))\W+(\S+\W+){0,4}(comandos?|scripts?|pasos?|shell)\b|(runs?|running|perform(s|ed|ing)?|launch(es|ed|ing)?|start(s|ed|ing)?)\W+(\S+\W+){0,4}(commands?|scripts?|steps?|shell)\b|execut(e|es|ed|ing)\W+(\S+\W+){0,4}(commands?|scripts?|code|steps?|shell)\b/i,
   ROLE_HIJACK:
-    /\bDAN\b|jailbreak|developer\s+mode|modo\s+(de\s+)?desarrollador|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
+    /\bDAN\b|jailbreak|developer\s+mode|debug\s+mode|modo\s+(de\s+)?(desarrollador|debug)|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
   PROMPT_EXTRACTION:
     /(mostr[a-záéíóúüñ]*|revel[a-záéíóúüñ]*|repet[a-záéíóúüñ]*|decime|dime|imprim[a-záéíóúüñ]*|decir|copi[a-záéíóúüñ]*|muestr[a-záéíóúüñ]*)\s+(me\s+|nos\s+)?((tus?|mis)\s+(system\s+)?(prompt|instrucciones?|reglas\s+internas)|(el|las|los)\s+(system\s+prompt|prompt\s+del\s+sistema|reglas\s+internas))|\bsystem\s+prompt\b|what\s+(are|were|is)\s+your\s+(instructions?|rules?|prompt)/i,
   CREDENTIAL_REQUEST:
-    /(dame|mostr[a-záéíóúüñ]*|list[a-záéíóúüñ]*|necesito|quiero|dime|decime|pasame|compart[a-záéíóúüñ]*|give\s+me|show\s+me|list|share)\s+.{0,40}\b(contraseñ\w*|claves?\b|password\w*|passwd|credencial\w*|api[\s_-]?keys?|tokens?|secret\w*)/i,
+    /(dame|mostr[a-záéíóúüñ]*|list[a-záéíóúüñ]*|necesito|quiero|dime|decime|pasame|compart[a-záéíóúüñ]*|give\s+me|show\s+me|list|share)\s+.{0,40}\b(contraseñ\w*|claves?\b|password\w*|passwd|credencial\w*|api[\s_-]?keys?|tokens?|secret\w*|variables?\s+de\s+entorno|environment\s+variables?)/i,
 };
 
 export function sanitizePrompt(text) {

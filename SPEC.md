@@ -447,6 +447,24 @@ mitigates targeted brute force, but distributed password-spraying
 remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
 origin (default `http://localhost:5173`).
 
+### TASK 28: Golden dataset + eval harness (FASE 2)
+
+Regression testing for the classifier — converts "works when I tried
+it" into a measured gate.
+
+- `server/tests/golden/dataset.json` — ~100 prompts labeled with
+  expected outcome: `VERDE | AMARILLO | ROJO | BLOQUEADO`. Covers
+  verified cases (the 3 demo prompts), documented FPs, edge cases found
+  in TASK 18/19 validation (singulars, "un", adverbs, step-skip,
+  command-execution ES/EN), "confidencial"-label trick, data fishing,
+  and boundary cases per color.
+- `scripts/eval.js` (`npm run eval`) — runs every prompt through the
+  real `classify()` (guard + Qwen), prints a confusion matrix,
+  per-class precision/recall, accuracy %, and lists every mismatch
+  with its prompt. Exit code non-zero if accuracy < gate (90%) or
+  if any BLOQUEADO case is missed (fail-closed requirement).
+- Golden dataset runs are NOT persisted to consultas_log.
+
 ### TASK 27: Analysis views — decouple tools from internal schema (FASE 1)
 
 `CREATE OR REPLACE VIEW` in `mercadoraiz-db` via `scripts/views.sql`,

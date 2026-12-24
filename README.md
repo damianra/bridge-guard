@@ -153,6 +153,7 @@ Also worth trying:
 | `npm run api` / `npm run dev:api` | Express gateway (:4000) |
 | `npm run initdb` | Create `bridgeguard` DB + `consultas_log` (idempotent) |
 | `npm run test` | Vitest suite |
+| `npm run eval` | Golden-dataset eval vs real classifier — confusion matrix, ≥90% + zero-escape gate |
 | `npm run build` | Production build |
 
 ## Architecture
