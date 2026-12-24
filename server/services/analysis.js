@@ -121,7 +121,8 @@ async function preciosCompetencia({ sku }) {
   const { rows } = await poolProductos.query(
     `SELECT cadena, precio, precio_lista, fecha_snapshot
      FROM v_precios_competencia_actual
-     WHERE producto_id = $1`,
+     WHERE producto_id = $1
+     ORDER BY cadena`,
     [producto.id],
   );
   return { producto, competencia: rows };

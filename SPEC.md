@@ -449,8 +449,8 @@ origin (default `http://localhost:5173`).
 
 ### TASK 27: Analysis views — decouple tools from internal schema (FASE 1)
 
-`CREATE OR REPLACE VIEW` in `mercadoraiz-db` via `scripts/init.sql` +
-applied manually (same pattern as consultas_log migration):
+`CREATE OR REPLACE VIEW` in `mercadoraiz-db` via `scripts/views.sql`,
+applied by `npm run initdb` (same pattern as consultas_log migration):
 
 - `v_ventas_producto` — ventas joined to productos pre-aggregated:
   producto_id, sku, unidades por canal (MAYOR/WEB/POS), total, first/last
