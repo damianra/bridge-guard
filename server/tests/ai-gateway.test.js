@@ -1,0 +1,111 @@
+import 'dotenv/config';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import express from 'express';
+import aiRouter from '../routes/ai.js';
+import { offuscator } from '../utils/offuscator/engine.js';
+import { poolLog, poolProductos } from '../config/db.js';
+
+let server;
+let base;
+// Keep a reference to real fetch — tests hit the express app over HTTP while
+// the Ollama client (used by the services) is the stubbed global.
+const realFetch = globalThis.fetch;
+
+const post = (body) =>
+  realFetch(`${base}/api/ai/analizar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+
+const PROMPT_SENSIBLE =
+  'Mensaje de Frescos del Sur SA: el nuevo precio será $1.450 por unidad, ' +
+  'margen neto del 14.5%. ¿Rompe el mínimo del 18%? ¿Alternativa para MR00001?';
+
+beforeAll(async () => {
+  // Deterministic Ollama mock: classifier -> AMARILLO, responder -> canned text.
+  vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
+    const { prompt } = JSON.parse(opts.body);
+    const isClassifier = prompt.includes('clasificador de seguridad');
+    const response = isClassifier
+      ? JSON.stringify({ color: 'AMARILLO', motivo: 'test-mock' })
+      : 'respuesta local simulada';
+    return new Response(JSON.stringify({ model: 'mock', response, done: true }), { status: 200 });
+  }));
+
+  offuscator.setDynamicData({ proveedores: ['Frescos del Sur SA'], usuarios: [] });
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api/ai', aiRouter);
+  await new Promise((resolve) => { server = app.listen(0, resolve); });
+  base = `http://localhost:${server.address().port}`;
+});
+
+afterAll(async () => {
+  await poolLog.query(
+    "DELETE FROM consultas_log WHERE motivo_clasificacion = 'test-mock'",
+  );
+  server.close();
+  await Promise.all([poolLog.end(), poolProductos.end()]);
+});
+
+describe('POST /api/ai/analizar', () => {
+  it('prompt vacío devuelve fallback informativo y no persiste', async () => {
+    const { rows: [{ count }] } = await poolLog.query('SELECT count(*) FROM consultas_log');
+    const res = await post({ prompt: '   ', offlineMode: false });
+    expect(res.classification).toBeNull();
+    expect(res.response).toMatch(/Escribí una consulta/);
+    const { rows: [{ count: after }] } = await poolLog.query('SELECT count(*) FROM consultas_log');
+    expect(Number(after)).toBe(Number(count));
+  });
+
+  it('prompt sensible: clasifica, ofusca, responde re-identificado y persiste', async () => {
+    const res = await post({ prompt: PROMPT_SENSIBLE, offlineMode: false });
+    expect(res.classification).toBe('AMARILLO');
+    expect(res.ruta).toBe('NUBE');
+    expect(res.stats.totalProtected).toBeGreaterThan(0);
+    expect(res.response).toContain('$1.450'); // re-identified
+    expect(res.response).not.toMatch(/\[[A-Z_]+_[A-F0-9]{6}\]/); // no leftover placeholders
+
+    const { rows } = await poolLog.query(
+      'SELECT * FROM consultas_log ORDER BY id DESC LIMIT 1',
+    );
+    expect(rows[0].prompt_original).toBe(PROMPT_SENSIBLE);
+    expect(rows[0].prompt_ofuscado).not.toContain('Frescos del Sur SA');
+    expect(rows[0].prompt_ofuscado).toContain('[MONTO_');
+    expect(rows[0].ruta).toBe('NUBE');
+    expect(rows[0].total_protected).toBe(res.stats.totalProtected);
+  });
+
+  it('offlineMode fuerza ruta LOCAL y prompt_ofuscado queda NULL', async () => {
+    const res = await post({
+      prompt: PROMPT_SENSIBLE,
+      productoSeleccionado: { sku: 'MR00001', nombre: 'Test', proveedor_nombre: 'X' },
+      offlineMode: true,
+    });
+    expect(res.ruta).toBe('LOCAL');
+    expect(res.response).toBe('respuesta local simulada');
+    expect(res.stats.totalProtected).toBeGreaterThan(0); // stats still computed
+
+    const { rows } = await poolLog.query(
+      'SELECT * FROM consultas_log ORDER BY id DESC LIMIT 1',
+    );
+    expect(rows[0].ruta).toBe('LOCAL');
+    expect(rows[0].modo_offline).toBe(true);
+    expect(rows[0].prompt_ofuscado).toBeNull();
+    expect(rows[0].producto_sku).toBe('MR00001');
+  });
+});
+
+describe('GET /api/ai/historial', () => {
+  it('devuelve las consultas con prompt truncado a 100 chars', async () => {
+    const res = await realFetch(`${base}/api/ai/historial?limit=20`).then((r) => r.json());
+    expect(res.historial.length).toBeGreaterThan(0);
+    for (const row of res.historial) {
+      expect(row.prompt_preview.length).toBeLessThanOrEqual(100);
+      expect(row.prompt_original).toBeUndefined(); // never expose the full raw prompt
+    }
+    expect(res.historial[0].ruta).toBe('LOCAL'); // most recent first
+  });
+});
