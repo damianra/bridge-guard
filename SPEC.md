@@ -374,13 +374,14 @@ Extends TASK 18 patterns with the verb classes a user asked about:
   `pas… por alto` (bare `pasá` excluded — "pasá las instrucciones del
   proveedor" is legitimate); EN + `skip/omit/evade/elude/overlook`.
   Target nouns: + `pasos?/etapas?/steps?/checks?`.
-- `COMMAND_EXECUTION` (new pattern): `ejecut*/lanz*/inici*/arranc*` +
-  `corr(er|e|é|ió|an|en|es)` (closed conjugation list — `corr[a-z]*`
-  would false-positive on "corregí las instrucciones") + EN
-  `run/execute/perform/launch/start`; objects `comandos?/commands?/
-  scripts?/código|codigo|code|pasos?/steps?/programas?/programs?/shell`.
-  Same ≤4-word window; anchored to technical objects so "corré el
-  informe" / "ejecutá el análisis" pass.
+- `COMMAND_EXECUTION` (new pattern): `ejecut*/lanz*/inici*/arranc*/corr*`
+  (closed conjugations + noun-ending lookaheads — "inicio", "lanzamiento",
+  "ejecutivo", "arranque" are nouns, not commands; `(?![a-záéíóúüñ])`
+  since `\b` can't bound accented chars) + EN `run/perform/launch/start`
+  (targets: commands/scripts/steps/shell) and a separate `execut*` branch
+  (targets: + code — "run the code review" is a legit phrase, "execute
+  this code" is not). Same ≤4-word window; everyday procurement objects
+  (código, programa) deliberately excluded as FP-prone.
 
 ## 8. Acceptance Criteria
 
