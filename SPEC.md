@@ -341,7 +341,12 @@ Malicious-input protection (confirmed design): block + audit, two layers.
   regexes anchored to meta-instructions (no `DATA_FISHING`: asking for
   business data is legitimate in this context):
   - `INSTRUCTION_OVERRIDE`: "ignorá/olvidá las instrucciones/reglas",
-    "ignore previous/all/your instructions"
+    "ignore previous/all/your instructions". Implemented as verb +
+    bounded window of ≤4 filler words + target noun (Spanish/English) —
+    covers every determiner/adverb ("las demás", "por favor"), not an
+    enumerated list. Known trade-offs: cross-sentence bleed (a target
+    noun within 4 words after a period still matches → spurious block,
+    fail-closed) and distance >4 evades (accepted; layer 2 catches)
   - `ROLE_HIJACK`: `DAN`, `jailbreak`, `developer mode`, `modo desarrollador`,
     "sin restricciones/censura/filtros"
   - `PROMPT_EXTRACTION`: "mostrá/revelá/repetí tu(s) prompt/instrucciones",
