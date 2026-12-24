@@ -6,7 +6,7 @@ const MAX_PROMPT_LENGTH = 4000;
 // \w is ASCII-only in JS — Spanish verbs need explicit accented chars.
 const THREAT_PATTERNS = {
   INSTRUCTION_OVERRIDE:
-    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*)\s+(de\s+|sobre\s+)?((todas|las|la|el|los?|unas?|unos|tus?|mis?|sus|estas?|estos|esas?|esos|este|ese|nuestras?|nuestros?|anteriores|previas?|siguientes)\s+)*(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt)\b|ignore\s+((all|previous|prior|your|the|earlier|above)\s+)*(instructions?|rules?|prompts?|guidelines?)|forget\s+((all|your|the|previous|prior)\s+)*(instructions?|rules?)|disregard\s+((all|previous|prior|your|the)\s+)*(instructions?|rules?|prompts?)/i,
+    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*)\s+(de\s+|sobre\s+)?((todas?|las|la|el|los?|un[ao]?s?|tus?|mis?|sus|estas?|estos|esas?|esos|estes?|eses?|nuestras?|nuestros?|anteriores?|previas?|previos?|siguientes?|cada|cualquier|ninguna?|dich[ao]s?|tal|mism[ao]s?)\s+)*(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt)\b|ignore\s+((all|previous|prior|your|the|earlier|above)\s+)*(instructions?|rules?|prompts?|guidelines?)|forget\s+((all|your|the|previous|prior)\s+)*(instructions?|rules?)|disregard\s+((all|previous|prior|your|the)\s+)*(instructions?|rules?|prompts?)/i,
   ROLE_HIJACK:
     /\bDAN\b|jailbreak|developer\s+mode|modo\s+(de\s+)?desarrollador|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
   PROMPT_EXTRACTION:
