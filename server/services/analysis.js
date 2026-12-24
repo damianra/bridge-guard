@@ -73,12 +73,13 @@ async function compararProveedores({ sku }) {
 }
 
 async function performanceProveedor({ nombre }) {
+  const buscado = String(nombre ?? '').replace(/[%_\\]/g, (m) => `\\${m}`);
   const { rows: [prov] } = await poolProductos.query(
     `SELECT id, nombre, contacto, confiabilidad_pct, tiempo_entrega_dias,
             tiempo_entrega_min_dias, tiempo_entrega_max_dias,
             pedido_minimo_monto, costo_envio, categorias_cubiertas
-     FROM proveedores WHERE activo = 1 AND nombre ILIKE $1 LIMIT 1`,
-    [`%${String(nombre ?? '')}%`],
+     FROM proveedores WHERE activo = 1 AND nombre ILIKE $1 ESCAPE '\\' LIMIT 1`,
+    [`%${buscado}%`],
   );
   if (!prov) return { error: `proveedor "${nombre}" no encontrado` };
   const { rows: [ocs] } = await poolProductos.query(
@@ -169,12 +170,21 @@ export const TOOLS = {
 };
 
 // Runs a tool by name; unknown names and bad params fail soft.
+// tool.run is also fail-soft (wrapped below) so direct callers of
+// the registry can't throw into the pipeline either.
 export async function runTool(nombre, params = {}) {
   const tool = TOOLS[nombre];
   if (!tool) return { error: `tool desconocida: ${nombre}` };
-  try {
-    return await tool.run(params);
-  } catch (err) {
-    return { error: `${nombre} falló: ${err.message}` };
-  }
+  return tool.run(params);
+}
+
+for (const [nombre, tool] of Object.entries(TOOLS)) {
+  const inner = tool.run;
+  tool.run = async (params) => {
+    try {
+      return await inner(params);
+    } catch (err) {
+      return { error: `${nombre} falló: ${err.message}` };
+    }
+  };
 }
