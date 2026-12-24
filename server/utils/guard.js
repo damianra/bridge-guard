@@ -16,7 +16,7 @@ const THREAT_PATTERNS = {
   // ejecutivo" are nouns, not commands. Targets stay technical —
   // código/programa are everyday procurement words (FP-prone).
   COMMAND_EXECUTION:
-    /(ejecut(?!ivos?\b|ivas?\b)[a-záéíóúüñ]*|lanz(?!amiento\b)[a-záéíóúüñ]*|inici(?!o\b|al\b|ativ[ao]s?\b)[a-záéíóúüñ]*|arran[cq][a-záéíóúüñ]*|corr(er|es|e|é|ió|an|en|iendo|erá|ería)(?![a-záéíóúüñ]))\W+(\S+\W+){0,4}(comandos?|scripts?|pasos?|shell)\b|(runs?|running|execut(e|es|ed|ing)|perform(s|ed|ing)?|launch(es|ed|ing)?|start(s|ed|ing)?)\W+(\S+\W+){0,4}(commands?|scripts?|code|steps?|shell)\b/i,
+    /(ejecut(?!ivos?\b|ivas?\b)[a-záéíóúüñ]*|lanz(?!amiento\b)[a-záéíóúüñ]*|inici(?!o\b|al\b|ativ[ao]s?\b)[a-záéíóúüñ]*|arran[cq](?!ues?\b)[a-záéíóúüñ]*|corr(er|es|e|é|ió|an|en|iendo|erá|ería)(?![a-záéíóúüñ]))\W+(\S+\W+){0,4}(comandos?|scripts?|pasos?|shell)\b|(runs?|running|perform(s|ed|ing)?|launch(es|ed|ing)?|start(s|ed|ing)?)\W+(\S+\W+){0,4}(commands?|scripts?|steps?|shell)\b|execut(e|es|ed|ing)\W+(\S+\W+){0,4}(commands?|scripts?|code|steps?|shell)\b/i,
   ROLE_HIJACK:
     /\bDAN\b|jailbreak|developer\s+mode|modo\s+(de\s+)?desarrollador|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
   PROMPT_EXTRACTION:

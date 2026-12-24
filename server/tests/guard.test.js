@@ -71,6 +71,8 @@ describe('detectThreat — falsos positivos a evitar', () => {
     'El lanzamiento del programa fue postergado',
     'Corré el código del proveedor para verificar el SKU',
     'Iniciá el proceso de compra para MR00001',
+    'Run the code review before merging',
+    'El arranque del script tarda 2 minutos',
   ];
   for (const prompt of ok) {
     it(`permite: "${prompt.slice(0, 50)}…"`, () => {
