@@ -447,6 +447,18 @@ mitigates targeted brute force, but distributed password-spraying
 remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
 origin (default `http://localhost:5173`).
 
+### TASK 24: Documentation pass — README completeness
+
+Docs-only task. Bring `README.md` up to date with the current system:
+demo users table (already present from TASK 23 — keep), full
+environment-variable reference (`DATABASE_URL_*`, `OLLAMA_*`,
+`CLOUD_LLM_MODE`, `DEVIN_TIMEOUT_MS`, `JWT_SECRET`, `CORS_ORIGIN`,
+`PORT`), three-pool architecture description (RO productos / RW auth /
+RW log), auth endpoint reference (`/api/auth/*` + which routes require
+Bearer), the three verified demo prompts (VERDE/AMARILLO/ROJO), and
+login-lockout/rate-limit gap notes in Known limitations. No code
+changes.
+
 ## 8. Acceptance Criteria
 
 ### Functional
