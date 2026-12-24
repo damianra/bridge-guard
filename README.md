@@ -65,7 +65,7 @@ All declared in `.env.example` — copy to `.env` (gitignored):
 | `PORT` | `4000` | API port |
 | `CLOUD_LLM_MODE` | `devin` | `devin` = real Devin CLI (`devin -p`); `simulated` = local templates. Auto-fallback on error/timeout |
 | `DEVIN_TIMEOUT_MS` | `120000` | Cloud-agent timeout → simulated fallback |
-| `JWT_SECRET` | *(required)* | HS256 signing secret — generate with `openssl rand -hex 32` |
+| `JWT_SECRET` | *(required in prod)* | HS256 signing secret — generate with `openssl rand -hex 32`; a dev fallback exists but logs a warning |
 | `CORS_ORIGIN` | `http://localhost:5173` | Allowed origins, comma-separated |
 
 ## Demo users

@@ -26,10 +26,10 @@ internal negotiation) is detected even when there is no obfuscatable data.
 | Decision | Value |
 |----------|-------|
 | Local LLM | **Real Ollama with `qwen2.5:3b`** — VERIFIED: installed (1.9GB), returns valid JSON in ~1.8s on CPU |
-| Cloud LLM | **Simulated** with hardcoded responses per case (avoid cost and API keys in the PoC) |
+| Cloud LLM | **Devin CLI** (`devin -p`, TASK 20) with simulated-template fallback via `CLOUD_LLM_MODE` |
 | Pipeline | **Classify (original) → route → obfuscate only if going to cloud → re-identify** |
 | Local resolution | **Second use of Qwen 3B**: for RED or offline, Qwen *generates* the local response with real data (no hardcoded text) |
-| Authentication | **Open session**, no login. The user is identified by context (selected product) |
+| Authentication | **JWT login required** (TASK 23): mercado-raiz `usuarios` table, 15-min access JWT + rotating refresh cookie; audit is per-user |
 | History | **Yes**, `consultas_log` in a separate `bridgeguard` database in the same container |
 | Offline Mode | **Manual toggle** in the UI; forces local route while classification still runs |
 | Database | **Reuses `mercadoraiz-db` container** (postgres:16, podman) — VERIFIED: 1,471 real products |
