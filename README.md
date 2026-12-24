@@ -50,7 +50,22 @@ npm run api                   # backend on :4000
 npm run dev                   # frontend on :5173 (proxies /api)
 ```
 
-Open http://localhost:5173
+Open http://localhost:5173 — the app requires login. It reuses the
+`usuarios` table from the `mercadoraiz-db` database (same credentials
+as mercado-raiz's seed):
+
+| Email | Password dev | Rol | Historial |
+|---|---|---|---|
+| admin@mercadorai.com | `demo-admin-2026` | ADMIN | sees all queries |
+| carlos.martinez@mercadorai.com | `demo-gerente-2026` | GERENTE | own queries only |
+| maria.lopez@mercadorai.com | `demo-aprobadora-2026` | APROBADOR | own queries only |
+| agente@mercadorai.com | `demo-agente-2026` | SERVICIO | own queries only |
+| buyer@mercadorai.com | `demo-buyer-2026` | BUYER | own queries only |
+
+Auth: 15-min access JWT in memory + rotating httpOnly refresh cookie
+(`mr_refresh`, Path=/api/auth) with CSRF double-submit (`mr_csrf` +
+`X-CSRF-Token` header). Login locks the account for 15 min after 5
+failed attempts. Every query in `consultas_log` records `user_id`.
 
 ## Try it
 

@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { poolProductos } from '../config/db.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
+router.use(requireAuth);
 
 router.get('/', async (req, res) => {
   try {

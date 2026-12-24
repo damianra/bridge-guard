@@ -3,10 +3,12 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import express from 'express';
 import aiRouter from '../routes/ai.js';
 import { offuscator } from '../utils/offuscator/engine.js';
-import { poolLog, poolProductos } from '../config/db.js';
+import { poolLog, poolProductos, poolAuth } from '../config/db.js';
+import { firmarAccessToken } from '../models/auth.js';
 
 let server;
 let base;
+let token;
 // Keep a reference to real fetch — tests hit the express app over HTTP while
 // the Ollama client (used by the services) is the stubbed global.
 const realFetch = globalThis.fetch;
@@ -14,7 +16,7 @@ const realFetch = globalThis.fetch;
 const post = (body) =>
   realFetch(`${base}/api/ai/analizar`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   }).then((r) => r.json());
 
@@ -39,6 +41,11 @@ beforeAll(async () => {
 
   offuscator.setDynamicData({ proveedores: ['Frescos del Sur SA'], usuarios: [] });
 
+  const { rows: [usuario] } = await poolAuth.query(
+    "SELECT * FROM usuarios WHERE rol = 'GERENTE' AND activo = 1 LIMIT 1",
+  );
+  token = await firmarAccessToken(usuario);
+
   const app = express();
   app.use(express.json());
   app.use('/api/ai', aiRouter);
@@ -52,7 +59,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await poolLog.query('DELETE FROM consultas_log WHERE id > $1', [maxLogId]);
   server.close();
-  await Promise.all([poolLog.end(), poolProductos.end()]);
+  await Promise.all([poolLog.end(), poolProductos.end(), poolAuth.end()]);
 });
 
 describe('POST /api/ai/analizar', () => {
@@ -137,7 +144,9 @@ describe('POST /api/ai/analizar', () => {
 
 describe('GET /api/ai/historial', () => {
   it('devuelve las consultas con prompt truncado a 100 chars', async () => {
-    const res = await realFetch(`${base}/api/ai/historial?limit=20`).then((r) => r.json());
+    const res = await realFetch(`${base}/api/ai/historial?limit=20`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }).then((r) => r.json());
     expect(res.historial.length).toBeGreaterThan(0);
     for (const row of res.historial) {
       expect(row.prompt_preview.length).toBeLessThanOrEqual(100);
