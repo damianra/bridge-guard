@@ -1,115 +1,115 @@
-# SPEC: BridgeGuard — PoC de Modelo Híbrido con Semáforo de Datos
-(v2 — revisada con validaciones de entorno del 2026-12-24)
+# SPEC: BridgeGuard — Hybrid Model PoC with Data Traffic Light
+(v2 — revised with environment validations from 2026-12-24)
 
-## 1. Resumen Ejecutivo
+## 1. Executive Summary
 
-Construir una micro-aplicación llamada **BridgeGuard** que demuestra una arquitectura
-de IA híbrida con "semáforo de datos". El sistema actúa como un puente seguro entre
-el usuario y los LLMs externos: **clasifica cada prompt con un LLM local sobre el
-texto original** (el único componente con acceso a datos sensibles), decide si enviar
-a la nube o resolver localmente, **ofusca antes de que nada salga**, y re-identifica
-la respuesta antes de mostrarla.
+Build a micro-application called **BridgeGuard** that demonstrates a hybrid AI
+architecture with a "data traffic light". The system acts as a secure bridge
+between the user and external LLMs: **it classifies every prompt with a local LLM
+on the original text** (the only component with access to sensitive data), decides
+whether to send it to the cloud or resolve it locally, **obfuscates before anything
+leaves**, and re-identifies the response before displaying it.
 
-**Caso de uso**: Un comprador copia y pega un correo de un proveedor (con precios,
-márgenes, códigos internos) en el asistente. El sistema detecta y protege
-automáticamente esos datos, y devuelve una recomendación segura.
+**Use case**: A buyer copies and pastes an email from a supplier (with prices,
+margins, internal codes) into the assistant. The system automatically detects and
+protects that data, and returns a safe recommendation.
 
-**Cambio clave vs. spec v1**: el orden del pipeline se invirtió. Primero clasifica
-el LLM local (que puede ver datos crudos sin riesgo, porque no sale de la empresa),
-y solo si el veredicto es VERDE/AMARILLO se ofusca y se envía a la nube. Esto da
-mejor señal de clasificación (el clasificador ve el contexto real, no placeholders)
-y es más coherente: un ROJO semántico (estrategia, negociación interna) se detecta
-aunque no haya datos ofuscables.
+**Key change vs. spec v1**: the pipeline order was inverted. The local LLM
+classifies first (it can see raw data without risk, since it never leaves the
+company), and only if the verdict is GREEN/YELLOW does it obfuscate and send to
+the cloud. This gives a better classification signal (the classifier sees real
+context, not placeholders) and is more coherent: a semantic RED (strategy,
+internal negotiation) is detected even when there is no obfuscatable data.
 
-## 2. Decisiones de Diseño (Confirmadas)
+## 2. Design Decisions (Confirmed)
 
-| Decisión | Valor |
+| Decision | Value |
 |----------|-------|
-| LLM Local | **Ollama real con `qwen2.5:3b`** — VERIFICADO: instalado (1.9GB), responde JSON en ~1.8s en CPU |
-| LLM Nube | **Simulado** con respuestas hardcodeadas por caso (evitar costo y API keys en PoC) |
-| Pipeline | **Clasificar (original) → enrutar → ofuscar solo si va a nube → re-identificar** |
-| Resolución local | **Segundo uso de Qwen 3B**: para ROJO u offline, Qwen *genera* la respuesta local con datos reales (no texto hardcodeado) |
-| Autenticación | **Sesión abierta**, sin login. El usuario se identifica por contexto (producto seleccionado) |
-| Historial | **Sí**, `consultas_log` en database separada `bridgeguard` del mismo container |
-| Modo Offline | **Toggle manual** en la UI; fuerza ruta local aunque la clasificación siga corriendo |
-| Base de datos | **Reusa container `mercadoraiz-db`** (postgres:16, podman) — VERIFICADO: 1.471 productos reales |
-| Nombre del proyecto | **BridgeGuard** |
+| Local LLM | **Real Ollama with `qwen2.5:3b`** — VERIFIED: installed (1.9GB), returns valid JSON in ~1.8s on CPU |
+| Cloud LLM | **Simulated** with hardcoded responses per case (avoid cost and API keys in the PoC) |
+| Pipeline | **Classify (original) → route → obfuscate only if going to cloud → re-identify** |
+| Local resolution | **Second use of Qwen 3B**: for RED or offline, Qwen *generates* the local response with real data (no hardcoded text) |
+| Authentication | **Open session**, no login. The user is identified by context (selected product) |
+| History | **Yes**, `consultas_log` in a separate `bridgeguard` database in the same container |
+| Offline Mode | **Manual toggle** in the UI; forces local route while classification still runs |
+| Database | **Reuses `mercadoraiz-db` container** (postgres:16, podman) — VERIFIED: 1,471 real products |
+| Project name | **BridgeGuard** |
 
-## 3. Stack Técnico (validado en el entorno)
+## 3. Technical Stack (validated in the environment)
 
-- **Frontend**: React + Vite + Tailwind CSS + `lucide-react` (íconos)
+- **Frontend**: React + Vite + Tailwind CSS + `lucide-react` (icons)
 - **Backend**: Node.js 24 + Express
-- **Base de Datos**: PostgreSQL 16 — container podman `mercadoraiz-db` existente en `:5432`
-  - Pool RO → database `mercadoraiz-db` (productos, proveedores, producto_proveedor)
-  - Pool RW → database `bridgeguard` (solo `consultas_log`)
-- **LLM Local**: Ollama corriendo `qwen2.5:3b` en `http://localhost:11434`
+- **Database**: PostgreSQL 16 — existing podman container `mercadoraiz-db` on `:5432`
+  - RO pool → `mercadoraiz-db` database (productos, proveedores, producto_proveedor)
+  - RW pool → `bridgeguard` database (only `consultas_log`)
+- **Local LLM**: Ollama running `qwen2.5:3b` at `http://localhost:11434`
 - **Tests**: Vitest
-- **Contenedores**: **Podman** (no hay Docker en el sistema; `podman-compose` y
-  `docker-compose` existen pero NO se necesitan — se reusa el container de mercado-raiz)
+- **Containers**: **Podman** (no Docker on this system; `podman-compose` and
+  `docker-compose` exist but are NOT needed — the mercado-raiz container is reused)
 
-## 4. Arquitectura
+## 4. Architecture
 
 ```
 ┌──────────────────────────────────────────────────────┐
 │  FRONTEND (React + Vite + Tailwind)                  │
-│  - Selector de producto                              │
-│  - Textarea de prompt                                │
-│  - Botón deshabilitado hasta que haya cambios        │
-│  - Toggle "Simular modo offline"                     │
-│  - Panel resultado con semáforo + contador           │
-│  - Historial lateral de consultas                    │
+│  - Product selector                                  │
+│  - Prompt textarea                                   │
+│  - Button disabled until there are changes           │
+│  - "Simulate offline mode" toggle                    │
+│  - Result panel with traffic light + counter         │
+│  - Side query history                                │
 └─────────────────────┬────────────────────────────────┘
                       │ POST /api/ai/analizar
                       ▼
 ┌──────────────────────────────────────────────────────┐
 │  BACKEND (Express Gateway)                           │
-│  1. Clasificador (Qwen 3B — ve el texto ORIGINAL)    │
-│  2. Enrutador (semáforo + toggle offline)            │
-│  3. Ofuscador (regex + mapa) — solo si va a la nube  │
-│  4. Re-identificador                                 │
-│  5. Logger (persiste en consultas_log)               │
+│  1. Classifier (Qwen 3B — sees the ORIGINAL text)    │
+│  2. Router (traffic light + offline toggle)          │
+│  3. Obfuscator (regex + map) — only if going to cloud│
+│  4. Re-identifier                                    │
+│  5. Logger (persists to consultas_log)               │
 └─────────────────────┬────────────────────────────────┘
                       │
         ┌─────────────┼──────────────┬─────────────┐
         ▼             ▼              ▼             ▼
    ┌─────────┐   ┌──────────┐   ┌─────────┐  ┌──────────┐
-   │ Ollama  │   │ Ollama   │   │ LLM     │  │ Postgres │
-   │ Qwen 3B │   │ Qwen 3B  │   │ Nube    │  │ podman   │
-   │ clasif. │   │ respuesta│   │ (simul.)│  │ :5432    │
-   │         │   │ local    │   │         │  │ RO + RW  │
+   │ Ollama  │   │ Ollama   │   │ Cloud   │  │ Postgres │
+   │ Qwen 3B │   │ Qwen 3B  │   │ LLM     │  │ podman   │
+   │ classify│   │ local    │   │ (simul.)│  │ :5432    │
+   │         │   │ response │   │         │  │ RO + RW  │
    └─────────┘   └──────────┘   └─────────┘  └──────────┘
-    siempre corre   solo ROJO/    solo VERDE/
-                    offline       AMARILLO
+    always runs   RED/offline    GREEN/
+                  only           YELLOW only
 ```
 
-## 5. Modelo de Datos (ajustado al schema real de mercadoraiz-db)
+## 5. Data Model (adjusted to the real mercadoraiz-db schema)
 
-### Tablas existentes (solo lectura) — database `mercadoraiz-db`
+### Existing tables (read-only) — `mercadoraiz-db` database
 
-**`productos`** (1.471 filas reales — VERIFICADO):
-- `sku` text — formato `MR00001`..`MR01471` (matchea `\bMR\d{5}\b`)
+**`productos`** (1,471 real rows — VERIFIED):
+- `sku` text — format `MR00001`..`MR01471` (matches `\bMR\d{5}\b`)
 - `nombre` text, `precio_venta` double, `proveedor_id` int FK
-- ⚠️ NO existe `precio_costo` — el costo está en `producto_proveedor`
+- NOTE: `precio_costo` does NOT exist — cost lives in `producto_proveedor`
 
 **`producto_proveedor`**:
 - `producto_id`, `proveedor_id`, `costo_unitario` double, `es_principal` int
-- Un producto puede tener varios proveedores → habilita el caso de uso
-  "¿qué proveedor alternativo tengo?" con datos reales
+- A product can have multiple suppliers → enables the "alternative supplier"
+  use case with real data
 
-**`proveedores`** (8 filas reales — VERIFICADO):
+**`proveedores`** (8 real rows — VERIFIED):
 - `nombre` (Mayorista Central SA, Bebidas del Litoral SA, Frescos del Sur SA, ...)
 - `contacto` (María González, Roberto Díaz, ...), `email`, `telefono`
-- Se cargan al inicio del ofuscador como literales dinámicos
+- Loaded into the obfuscator at startup as dynamic literals
 
-**`ordenes_compra`**: `orden_id` formato `OC-001` (matchea `\bOC-\d+\b`)
+**`ordenes_compra`**: `orden_id` format `OC-001` (matches `\bOC-\d+\b`)
 
-### Tabla nueva — database `bridgeguard`
+### New table — `bridgeguard` database
 ```sql
 CREATE TABLE IF NOT EXISTS consultas_log (
   id SERIAL PRIMARY KEY,
   created_at TIMESTAMP DEFAULT NOW(),
-  prompt_original TEXT NOT NULL,      -- auditoría interna solamente
-  prompt_ofuscado TEXT,               -- NULL si fue ROJO/offline (nunca se ofuscó)
+  prompt_original TEXT NOT NULL,      -- internal audit only
+  prompt_ofuscado TEXT,               -- NULL for RED/offline (never obfuscated)
   producto_sku VARCHAR(20),
   classification VARCHAR(10) NOT NULL, -- 'VERDE', 'AMARILLO', 'ROJO'
   motivo_clasificacion TEXT,
@@ -121,31 +121,33 @@ CREATE TABLE IF NOT EXISTS consultas_log (
   tiempo_total_ms INTEGER
 );
 ```
-Notas:
-- `prompt_ofuscado` pasa a nullable: en ruta local no existe ofuscación.
-- Se agrega `ruta` para auditar a dónde fue cada consulta.
-- `classification` siempre tiene valor: el clasificador corre siempre
-  (es local, no cuesta nada ni filtra datos) aunque offlineMode fuerce ruta LOCAL.
+Notes:
+- `prompt_ofuscado` is nullable: the local route has no obfuscation.
+- `ruta` was added to audit where each query went.
+- `classification` always has a value: the classifier always runs
+  (it is local, costs nothing and leaks nothing) even if offlineMode
+  forces the LOCAL route.
 
-## 6. Flujo de Datos (Ejemplo Real — pipeline actualizado)
+## 6. Data Flow (Real Example — updated pipeline)
 
-**Entrada del usuario**:
+**User input**:
 > "Acabo de recibir este mensaje de Frescos del Sur SA: 'Hola Damian, el nuevo
 > precio será $1.450 por unidad, margen neto del 14.5%'. ¿Rompe nuestro mínimo
 > del 18%? ¿Qué proveedor alternativo tengo para MR00001?"
 
-**Paso 1 — Clasificación (Qwen 3B sobre el texto ORIGINAL)**:
+**Step 1 — Classification (Qwen 3B on the ORIGINAL text)**:
 ```json
-{ "color": "AMARILLO", "motivo": "Negociación de precios con proveedor; datos puntuales ofuscables" }
+{ "color": "AMARILLO", "motivo": "Price negotiation with supplier; specific data can be obfuscated" }
 ```
-El clasificador es el ÚNICO que ve datos crudos — corre en local, no filtra nada.
+The classifier is the ONLY component that sees raw data — it runs locally and
+leaks nothing.
 
-**Paso 2 — Enrutamiento**:
-- `offlineMode === true` → ruta LOCAL (Qwen genera la respuesta)
-- `color === 'ROJO'` → ruta LOCAL
-- `VERDE`/`AMARILLO` → ruta NUBE (previa ofuscación)
+**Step 2 — Routing**:
+- `offlineMode === true` → LOCAL route (Qwen generates the response)
+- `color === 'ROJO'` → LOCAL route
+- `VERDE`/`AMARILLO` → NUBE route (after obfuscation)
 
-**Paso 3a — Si va a la nube: Ofuscación**:
+**Step 3a — If going to cloud: Obfuscation**:
 ```
 "Acabo de recibir este mensaje de [PROVEEDOR_A1B2C3]:
 'Hola [USUARIO_G7H8I9], el nuevo precio será [MONTO_J0K1L2] por unidad,
@@ -153,14 +155,15 @@ margen neto del [MARGEN_M3N4O5]'. ¿Rompe nuestro mínimo del [MARGEN_N6O7P8]?
 ¿Qué proveedor alternativo tengo para [SKU_Q9R0S1]?"
 ```
 
-**Paso 3b — Si es ROJO/offline**: Qwen genera la respuesta con contexto real
-(producto seleccionado + proveedores alternativos de `producto_proveedor`).
+**Step 3b — If RED/offline**: Qwen generates the response with real context
+(selected product + alternative suppliers from `producto_proveedor`).
 
-**Paso 4 — Re-identificación** (solo ruta nube): reemplaza placeholders con el mapa.
+**Step 4 — Re-identification** (cloud route only): replaces placeholders using
+the map.
 
-**Paso 5 — Persistencia** en `consultas_log`.
+**Step 5 — Persistence** in `consultas_log`.
 
-**Paso 6 — Respuesta al frontend**:
+**Step 6 — Response to the frontend**:
 ```json
 {
   "response": "...",
@@ -172,15 +175,15 @@ margen neto del [MARGEN_M3N4O5]'. ¿Rompe nuestro mínimo del [MARGEN_N6O7P8]?
 }
 ```
 
-## 7. Tareas Desglosadas (Orden de Ejecución)
+## 7. Broken-down Tasks (Execution Order)
 
-### TAREA 1: Setup del proyecto y estructura base
-- `package.json` (type: module) con `express`, `pg`, `cors`, `dotenv`,
+### TASK 1: Project setup and base structure
+- `package.json` (type: module) with `express`, `pg`, `cors`, `dotenv`,
   `react`, `react-dom`, `lucide-react`; devDeps: `vite`, `@vitejs/plugin-react`,
   `tailwindcss@^3`, `postcss`, `autoprefixer`, `vitest`
 - Scripts: `dev` (vite), `api` / `dev:api` (node server/index.js), `build`,
   `initdb` (node scripts/init-db.js), `test` (vitest run)
-- Proxy de Vite `/api` → `http://localhost:4000`
+- Vite proxy `/api` → `http://localhost:4000`
 - `.env.example`:
   ```
   DATABASE_URL_PRODUCTOS=postgres://mercadoraiz:dev-local-2026@localhost:5432/mercadoraiz-db
@@ -191,82 +194,81 @@ margen neto del [MARGEN_M3N4O5]'. ¿Rompe nuestro mínimo del [MARGEN_N6O7P8]?
   PORT=4000
   ```
 
-### TAREA 2: Inicialización de la DB de log (SIN docker-compose)
-- `scripts/init.sql`: CREATE TABLE `consultas_log` + índice por fecha
+### TASK 2: Log database initialization (NO docker-compose)
+- `scripts/init.sql`: CREATE TABLE `consultas_log` + index on created_at
 - `scripts/init-db.js` (npm run initdb):
-  1. Conecta a `mercadoraiz-db`, crea database `bridgeguard` si no existe
-  2. Conecta a `bridgeguard`, ejecuta `init.sql`
-- Pre-requisito documentado: `podman start mercadoraiz-db`
-- ~~seed-productos.sql~~ ELIMINADO — hay 1.471 productos reales
+  1. Connects to `mercadoraiz-db`, creates `bridgeguard` database if missing
+  2. Connects to `bridgeguard`, runs `init.sql`
+- Documented prerequisite: `podman start mercadoraiz-db`
+- ~~seed-productos.sql~~ REMOVED — 1,471 real products exist
 
-### TAREA 3: Motor de Ofuscación — `server/utils/offuscator/patterns.js`
+### TASK 3: Obfuscation engine — `server/utils/offuscator/patterns.js`
 - `EMAIL`: `\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`
-- `TELEFONO`: `\+\d{1,3}[\d\s().-]{7,}\d` (cubre "+54 11 5555-0105" del seed real)
-- `COD_PROV`: `\bPROV-\d{4,}\b` (por si el usuario tipea códigos)
-- `ORDEN_COMPRA`: `\bOC-\d{3,}\b` (cubre OC-001 reales)
-- `SKU_MR`: `\bMR\d{5}\b` (cubre los 1.471 SKUs reales)
+- `TELEFONO`: `\+\d{1,3}[\d\s().-]{7,}\d` (covers "+54 11 5555-0105" from real seed)
+- `COD_PROV`: `\bPROV-\d{4,}\b` (in case the user types codes)
+- `ORDEN_COMPRA`: `\bOC-\d{3,}\b` (covers real OC-001)
+- `SKU_MR`: `\bMR\d{5}\b` (covers the 1,471 real SKUs)
 - `MONTO`: `\$\s?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\bUSD\s?\d[\d.,]*`
 - `MARGEN`: `\b\d{1,3}(?:[.,]\d{1,2})?\s?%`
-- `USUARIOS_COMUNES`: lista base (Damian, María, ...) — se fusiona con
-  `proveedores.contacto` cargado desde la DB
+- `USUARIOS_COMUNES`: base list (Damian, María, ...) — merged with
+  `proveedores.contacto` loaded from the DB
 
-### TAREA 4: Motor de Ofuscación — `server/utils/offuscator/engine.js`
-Clase `OffuscatorEngine`:
-- `setDynamicData({ proveedores, usuarios })` — nombres reales de la DB,
-  procesados como literales escapados, de más largo a más corto
+### TASK 4: Obfuscation engine — `server/utils/offuscator/engine.js`
+`OffuscatorEngine` class:
+- `setDynamicData({ proveedores, usuarios })` — real names from the DB,
+  processed as escaped literals, longest first
 - `offuscate(text, sessionData)` → `{ offuscatedText, map, stats }`
-  - sessionData primero (contexto del producto seleccionado), luego literales
-    dinámicos, luego regex
-  - `Map` placeholder→valor + `Map` "TIPO|valor"→placeholder (mismo valor,
-    mismo placeholder, sin duplicar)
-- `reidentify(text, map)` — placeholders no mapeados quedan como están (no rompe)
-- `placeholdersIn(text)` — helper para el simulador de nube
-- `_hash(value)` → SHA256, 6 chars uppercase
+  - sessionData first (selected product context), then dynamic literals,
+    then regex patterns
+  - `Map` placeholder→value + `Map` "TYPE|value"→placeholder (same value,
+    same placeholder, no duplicates)
+- `reidentify(text, map)` — unmapped placeholders stay as-is (no breakage)
+- `placeholdersIn(text)` — helper for the cloud simulator
+- `_hash(value)` → SHA256, 6 uppercase chars
 
-### TAREA 5: Tests unitarios del ofuscador — `server/tests/offuscator.test.js`
-- Ofusca emails, teléfonos, SKUs, proveedores, montos, márgenes, OCs
-- Mismo valor repetido → mismo placeholder (map.size === 1)
-- sessionData se ofusca antes que patrones
-- Re-identificación round-trip
-- Stats total + byType correctos
-- Texto vacío/null no rompe
+### TASK 5: Obfuscator unit tests — `server/tests/offuscator.test.js`
+- Obfuscates emails, phones, SKUs, suppliers, amounts, margins, POs
+- Same repeated value → same placeholder (map.size === 1)
+- sessionData obfuscated before patterns
+- Re-identification round-trip
+- Correct total + byType stats
+- Empty/null text does not break
 
-### TAREA 6: Servicio Clasificador — `server/services/classifier.js`
+### TASK 6: Classifier service — `server/services/classifier.js`
 - `classify(originalText)` → Ollama `POST ${OLLAMA_URL}/api/generate`, `stream:false`
-- Recibe el texto ORIGINAL (es local — el único con acceso a datos)
-- Prompt de sistema: "Sos un clasificador de seguridad de datos. Clasificá en
-  VERDE (consulta genérica, sin datos de negocio), AMARILLO (contiene datos o
-  lógica de negocio que pueden ofuscarse para envío seguro a la nube), ROJO
-  (información estratégica/confidencial que NO debe salir de la empresa aunque
-  se ofusque: estrategia, márgenes globales, listas de clientes, credenciales).
-  Respondé SOLO con JSON: {\"color\": \"...\", \"motivo\": \"...\"}"
-- `AbortController` con `OLLAMA_TIMEOUT_MS` (default 15s)
-- Parseo robusto del JSON (extraer primer `{...}` del response)
-- Fallback AMARILLO si Ollama no responde o el JSON es inválido
+- Receives the ORIGINAL text (local only — sole component with data access)
+- System prompt: data-security classifier. GREEN (generic query, no business
+  data), YELLOW (business data/logic that can be obfuscated for safe cloud
+  submission), RED (strategic/confidential info that must NOT leave the company
+  even obfuscated: strategy, global margins, customer lists, credentials).
+  Respond ONLY with JSON: {"color": "...", "motivo": "..."}
+- `AbortController` with `OLLAMA_TIMEOUT_MS` (default 15s)
+- Robust JSON parsing (extract first `{...}` from the response)
+- YELLOW fallback if Ollama is down or JSON is invalid
 
-### TAREA 7: Servicio Respuesta Local — `server/services/local-responder.js`
-- `respondLocally(originalText, contexto)` → segundo uso de Qwen 3B
-- `contexto`: producto seleccionado (sku, nombre, costo principal) + proveedores
-  alternativos desde `producto_proveedor` (costo_unitario, es_principal=0)
-- Prompt: "Sos el asistente interno de compras. Respondé en español, breve,
-  usando SOLO estos datos internos: {contexto}. Consulta: {texto}"
-- Mismo timeout/parseo que classifier; fallback a mensaje predefinido si falla
-- Justificación: ROJO/offline no puede salir a la nube, pero Qwen local puede
-  ver los datos reales — es el corazón del "modelo híbrido"
+### TASK 7: Local response service — `server/services/local-responder.js`
+- `respondLocally(originalText, contexto)` → second use of Qwen 3B
+- `contexto`: selected product (sku, name, main cost) + alternative suppliers
+  from `producto_proveedor` (costo_unitario, es_principal=0)
+- Prompt: internal purchasing assistant, answers in Spanish, brief, using ONLY
+  the provided internal data
+- Same timeout/parsing as classifier; predefined fallback message on failure
+- Rationale: RED/offline cannot go to the cloud, but local Qwen can see the
+  real data — this is the heart of the "hybrid model"
 
-### TAREA 8: Servicio LLM Nube (simulado) — `server/services/cloud-llm.js`
-- `callCloudLLM(offuscatedText, map, context)` — recibe el MAPA de ofuscación
-  para que sus templates interpolen placeholders reales (demuestra la
-  re-identificación en la respuesta)
-- Respuestas por patrones detectados en el texto ofuscado:
-  - contiene `MARGEN` + `MONTO` → análisis de margen citando `[MONTO_X]`/`[MARGEN_Y]`
-  - contiene `SKU_MR` → análisis de proveedor alternativo citando `[SKU_...]`
-  - default → análisis genérico
-- Latencia simulada 800ms
-- **Log de demostración**: imprime en consola el texto EXACTO que "saldría" a
-  la nube (ofuscado) — evidencia visual de que no hay datos sensibles
+### TASK 8: Simulated cloud LLM service — `server/services/cloud-llm.js`
+- `callCloudLLM(offuscatedText, map, context)` — receives the obfuscation MAP
+  so its templates interpolate real placeholders (demonstrates
+  re-identification in the response)
+- Responses by patterns detected in the obfuscated text:
+  - contains `MARGEN` + `MONTO` → margin analysis citing `[MONTO_X]`/`[MARGEN_Y]`
+  - contains `SKU_MR` → alternative-supplier analysis citing `[SKU_...]`
+  - default → generic analysis
+- Simulated 800ms latency
+- **Demo logging**: prints to console the EXACT text that "would leave" to
+  the cloud (obfuscated) — visual evidence that no sensitive data leaks
 
-### TAREA 9: Endpoint de productos — `server/routes/productos.js`
+### TASK 9: Products endpoint — `server/routes/productos.js`
 - `GET /api/productos` →
   ```sql
   SELECT p.sku, p.nombre, p.precio_venta, p.proveedor_id,
@@ -278,81 +280,83 @@ Clase `OffuscatorEngine`:
     ON pp.producto_id = p.id AND pp.es_principal = 1
   ORDER BY p.sku LIMIT 100
   ```
-- Error → array vacío + flag de fallback (nunca romper)
+- On error → empty array + fallback flag (never break)
 
-### TAREA 10: Endpoint principal — `server/routes/ai.js`
+### TASK 10: Main endpoint — `server/routes/ai.js`
 `POST /api/ai/analizar` body: `{ prompt, productoSeleccionado, offlineMode }`
 
-Flujo (orden nuevo):
-1. Prompt vacío → respuesta fallback informativa (no error)
-2. **Clasificar con Qwen sobre el original** (siempre corre — es local)
-3. Determinar ruta: `offlineMode || color === 'ROJO'` → LOCAL, si no → NUBE
-4. **LOCAL**: `respondLocally(original, contexto)` — sin ofuscación,
-   `prompt_ofuscado = NULL` en el log
-5. **NUBE**: `offuscate(original, sessionData)` → `callCloudLLM(ofuscado, map)`
-   → `reidentify(respuesta, map)`
-6. `tiempo_total_ms`, persistir, responder JSON
-- try/catch global → fallback, NUNCA 500 crudo
+Flow (new order):
+1. Empty prompt → informative fallback response (not an error)
+2. **Classify with Qwen on the original** (always runs — it is local)
+3. Route: `offlineMode || color === 'ROJO'` → LOCAL, else → NUBE
+4. **LOCAL**: `respondLocally(original, contexto)` — no obfuscation,
+   `prompt_ofuscado = NULL` in the log
+5. **NUBE**: `offuscate(original, sessionData)` → `callCloudLLM(ofuscated, map)`
+   → `reidentify(response, map)`
+6. `tiempo_total_ms`, persist, respond JSON
+- Global try/catch → fallback, NEVER a raw 500
 
-`GET /api/ai/historial?limit=20` → últimas 20, `prompt_original` truncado a 100 chars
+`GET /api/ai/historial?limit=20` → last 20 rows, `prompt_original` truncated
+to 100 chars
 
-### TAREA 11: Server principal — `server/index.js` + `server/config/db.js`
-- `db.js`: dos pools — `poolProductos` (DATABASE_URL_PRODUCTOS) y
+### TASK 11: Main server — `server/index.js` + `server/config/db.js`
+- `db.js`: two pools — `poolProductos` (DATABASE_URL_PRODUCTOS) and
   `poolLog` (DATABASE_URL_LOG)
-- Al iniciar: cargar nombres de `proveedores` + `contacto` →
+- At startup: load `proveedores` names + `contacto` →
   `offuscator.setDynamicData(...)`
-- Express + cors + json; rutas `/api/productos`, `/api/ai`; puerto 4000
+- Express + cors + json; routes `/api/productos`, `/api/ai`; port 4000
 
-### TAREA 12-15: Frontend (sin cambios vs. spec v1)
+### TASKS 12-15: Frontend (unchanged vs. spec v1)
 - `src/lib/api.js`: `fetchProductos()`, `analizarPrompt()`, `fetchHistorial()`
-- `SemaforoIndicator.jsx`: círculo de color + label (VERDE/AMARILLO/ROJO) +
-  indicador de ruta (NUBE/LOCAL)
-- `Analyzer.jsx`: mismas preferencias críticas (botón disabled, toggle offline,
-  badge totalProtected, urlProtocolo condicional, fallback en errores,
-  historial lateral)
-- `App.jsx`: header "BridgeGuard" con ícono `ShieldCheck` de lucide-react
+- `SemaforoIndicator.jsx`: colored circle + label (VERDE/AMARILLO/ROJO) +
+  route indicator (NUBE/LOCAL)
+- `Analyzer.jsx`: same critical preferences (disabled button, offline toggle,
+  totalProtected badge, conditional urlProtocolo, error fallbacks,
+  side history)
+- `App.jsx`: "BridgeGuard" header with `ShieldCheck` icon from lucide-react
 
-### TAREA 16: README.md
-- Setup real validado:
+### TASK 16: README.md
+- Real validated setup:
   1. `podman start mercadoraiz-db`
-  2. `ollama serve` + verificar `ollama list` → `qwen2.5:3b`
+  2. `ollama serve` + verify `ollama list` → `qwen2.5:3b`
   3. `npm install`
   4. `npm run initdb`
   5. `npm run api` + `npm run dev`
-- Prompt de prueba (correo del proveedor)
-- Explicación del semáforo, el pipeline clasificar→ofuscar, y el toggle offline
+- Test prompt (the supplier email)
+- Traffic light explanation, the classify→obfuscate pipeline, offline toggle
 
-### TAREA 17: Tests de integración — `server/tests/ai-gateway.test.js`
-- Prompt vacío → fallback
-- Prompt sensible → clasifica → ofusca → respuesta sin datos crudos → log persistido
-- offlineMode=true → ruta LOCAL, `prompt_ofuscado` NULL
-- Historial trunca prompt a 100 chars
-- Mock de fetch a Ollama para tests determinísticos
+### TASK 17: Integration tests — `server/tests/ai-gateway.test.js`
+- Empty prompt → fallback
+- Sensitive prompt → classifies → obfuscates → response without raw data →
+  log persisted
+- offlineMode=true → LOCAL route, `prompt_ofuscado` NULL
+- History truncates prompt to 100 chars
+- Mock Ollama fetch for deterministic tests
 
-## 8. Criterios de Aceptión
+## 8. Acceptance Criteria
 
-### Funcionales
-- [ ] Selector de producto con datos REALES de mercadoraiz-db
-- [ ] Clasificación con Qwen 3B real sobre el texto original
-- [ ] ROJO/offline → respuesta generada por Qwen local con contexto real
-- [ ] VERDE/AMARILLO → ofuscación → nube simulada → re-identificación visible
-- [ ] Consola del server muestra el texto ofuscado que "saldría" a la nube
-- [ ] Botón disabled sin prompt; urlProtocolo vacío no renderiza enlace
-- [ ] Toggle offline fuerza LOCAL (clasificación sigue registrándose)
-- [ ] `consultas_log` persiste todo incl. `ruta`; historial muestra últimas 20
+### Functional
+- [ ] Product selector with REAL data from mercadoraiz-db
+- [ ] Classification with real Qwen 3B on the original text
+- [ ] RED/offline → response generated by local Qwen with real context
+- [ ] GREEN/YELLOW → obfuscation → simulated cloud → visible re-identification
+- [ ] Server console shows the obfuscated text that "would leave" to the cloud
+- [ ] Button disabled without prompt; empty urlProtocolo renders no link
+- [ ] Offline toggle forces LOCAL (classification still recorded)
+- [ ] `consultas_log` persists everything incl. `ruta`; history shows last 20
 
-### No Funcionales
-- [ ] Ofuscación < 50ms; clasificación < 15s con timeout explícito
+### Non-functional
+- [ ] Obfuscation < 50ms; classification < 15s with explicit timeout
 - [ ] Setup: `podman start mercadoraiz-db` + `npm install` + `npm run initdb`
-- [ ] Tests unitarios ofuscador + integración gateway
+- [ ] Obfuscator unit tests + gateway integration tests
 
-### Seguridad
-- [ ] Datos crudos SOLO los ve Qwen local (clasificador/respondedor)
-- [ ] El texto que sale del backend hacia "la nube" está verificablemente ofuscado
-- [ ] `prompt_original` solo en `consultas_log` (auditoría interna), truncado en API
-- [ ] `mercadoraiz-db` usada exclusivamente con SELECTs
+### Security
+- [ ] Raw data is ONLY seen by local Qwen (classifier/responder)
+- [ ] The text leaving the backend toward "the cloud" is verifiably obfuscated
+- [ ] `prompt_original` only in `consultas_log` (internal audit), truncated in API
+- [ ] `mercadoraiz-db` used exclusively with SELECTs
 
-## 9. Estructura de Archivos Final
+## 9. Final File Structure
 
 ```
 bridgeguard/
@@ -395,25 +399,25 @@ bridgeguard/
         └── api.js
 ```
 
-## 10. Validaciones de entorno realizadas (2026-12-24)
+## 10. Environment Validations Performed (2026-12-24)
 
-| Check | Resultado |
-|-------|-----------|
-| `qwen2.5:3b` en Ollama | ✅ Instalado (1.9GB), JSON correcto en ~1.8s CPU |
-| Docker | ❌ No existe — hay **Podman** + `podman-compose` |
-| Container `mercadoraiz-db` | ✅ postgres:16 en `:5432`, credenciales en .env de mercado-raiz |
-| `productos` | ✅ 1.471 filas, SKUs `MR00001`-`MR01471` |
-| `proveedores` | ✅ 8 filas con nombres/contactos/emails/teléfonos reales |
-| `producto_proveedor` | ✅ `costo_unitario` + `es_principal` + alternativas por producto |
-| `ordenes_compra` | ✅ `orden_id` formato `OC-001` |
-| `precio_costo` en productos | ❌ No existe → se usa `producto_proveedor.costo_unitario` |
+| Check | Result |
+|-------|--------|
+| `qwen2.5:3b` in Ollama | OK — installed (1.9GB), valid JSON in ~1.8s CPU |
+| Docker | Missing — **Podman** + `podman-compose` present instead |
+| `mercadoraiz-db` container | OK — postgres:16 on `:5432`, credentials in mercado-raiz .env |
+| `productos` | OK — 1,471 rows, SKUs `MR00001`-`MR01471` |
+| `proveedores` | OK — 8 rows with real names/contacts/emails/phones |
+| `producto_proveedor` | OK — `costo_unitario` + `es_principal` + per-product alternatives |
+| `ordenes_compra` | OK — `orden_id` format `OC-001` |
+| `precio_costo` in productos | Missing → uses `producto_proveedor.costo_unitario` |
 
-## 11. Limitaciones conocidas (documentar en README)
+## 11. Known Limitations (document in README)
 
-- `USUARIO_COMUN`/nombres propios: solo ofusca los que están en la lista o en
-  `proveedores.contacto` — producción necesitaría NER
-- La respuesta de la "nube" es simulada; el valor demostrado es el pipeline,
-  no la calidad de respuesta
-- Concurrencia: Ollama serializa generaciones (`OLLAMA_NUM_PARALLEL`
-  configurable); para EC2, un 3B cuantizado corre en `t3.large` pero mejor
-  `g4dn.xlarge` para requests simultáneas
+- `USUARIO_COMUN`/proper names: only obfuscates names in the list or in
+  `proveedores.contacto` — production would need NER
+- The "cloud" response is simulated; the demonstrated value is the pipeline,
+  not response quality
+- Concurrency: Ollama serializes generations (`OLLAMA_NUM_PARALLEL`
+  configurable); on EC2, a quantized 3B runs on `t3.large` but `g4dn.xlarge`
+  is better for simultaneous requests
