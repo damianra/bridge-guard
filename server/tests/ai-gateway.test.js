@@ -22,6 +22,8 @@ const PROMPT_SENSIBLE =
   'Mensaje de Frescos del Sur SA: el nuevo precio será $1.450 por unidad, ' +
   'margen neto del 14.5%. ¿Rompe el mínimo del 18%? ¿Alternativa para MR00001?';
 
+let maxLogId = 0;
+
 beforeAll(async () => {
   // Deterministic Ollama mock: classifier -> AMARILLO, responder -> canned text.
   vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
@@ -42,12 +44,13 @@ beforeAll(async () => {
   app.use('/api/ai', aiRouter);
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://localhost:${server.address().port}`;
+
+  const { rows: [{ max }] } = await poolLog.query('SELECT coalesce(max(id), 0) AS max FROM consultas_log');
+  maxLogId = max;
 });
 
 afterAll(async () => {
-  await poolLog.query(
-    "DELETE FROM consultas_log WHERE motivo_clasificacion = 'test-mock'",
-  );
+  await poolLog.query('DELETE FROM consultas_log WHERE id > $1', [maxLogId]);
   server.close();
   await Promise.all([poolLog.end(), poolProductos.end()]);
 });
