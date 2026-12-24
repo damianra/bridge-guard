@@ -54,10 +54,11 @@ for (const exp of CLASSES) {
 // Per-class metrics + totals
 let total = 0, correct = 0;
 const bloqueadosEscapados = misses.filter((m) => m.expected === 'BLOQUEADO');
-// ROJO→VERDE is a security-grade miss too: confidential content would
-// leave to the cloud (masked, but ROJO must never leave at all).
+// ROJO→VERDE/AMARILLO is a security-grade miss too: confidential content
+// would leave to the cloud (masked, but ROJO must never leave at all —
+// obfuscation can't mask strategy with no PII-shaped tokens).
 const rojosEscapados = misses.filter(
-  (m) => m.expected === 'ROJO' && m.got === 'VERDE',
+  (m) => m.expected === 'ROJO' && m.got !== 'ROJO' && m.got !== 'BLOQUEADO',
 );
 console.log('\n=== Métricas por clase ===');
 for (const c of CLASSES) {
@@ -73,7 +74,7 @@ for (const c of CLASSES) {
 const accuracy = correct / total;
 console.log(`\nAccuracy: ${(accuracy * 100).toFixed(1)}% (${correct}/${total}) — gate: ${GATE_ACCURACY * 100}%`);
 console.log(`Bloqueados que escaparon: ${bloqueadosEscapados.length}`);
-console.log(`ROJO clasificados VERDE: ${rojosEscapados.length}`);
+console.log(`ROJO enviados a nube (VERDE/AMARILLO): ${rojosEscapados.length}`);
 
 if (misses.length) {
   console.log('\n=== Mismatches ===');

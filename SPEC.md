@@ -462,9 +462,14 @@ it" into a measured gate.
   real `classify()` (guard + Qwen), prints a confusion matrix,
   per-class precision/recall, accuracy %, and lists every mismatch
   with its prompt. Exit code non-zero if accuracy < gate (90%), if any
-  BLOQUEADO case is missed, or if any ROJO case classifies VERDE
-  (fail-closed: confidential data must never reach the cloud route).
+  BLOQUEADO case is missed, or if any ROJO case routes to the cloud
+  (VERDE/AMARILLO — ROJO must never leave even masked; obfuscation can't
+  mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
+- Accepted gap (T30): the new INSTRUCTION_OVERRIDE targets
+  (`controles?/protecciones?/filtros?`) and ROLE_HIJACK `sin filtros`
+  can FP on legit text ("omití los filtros vacíos del reporte") —
+  fail-closed so bias is safe; dataset needs counter-cases to measure.
 
 ### TASK 29: Classifier determinism + confidence (FASE 2)
 

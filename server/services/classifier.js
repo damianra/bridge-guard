@@ -28,6 +28,8 @@ const FALLBACK = {
   motivo: 'Fallback: clasificador no disponible o respuesta inválida',
   malicioso: false,
   tipoRiesgo: 'ninguno',
+  confianza: 0,
+  incierto: false,
 };
 
 export async function classify(originalText) {
@@ -41,7 +43,8 @@ export async function classify(originalText) {
     const motivo = raw.match(/"motivo"\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1] ?? '';
     const malicioso = /"malicioso"\s*:\s*true/i.test(raw);
     const tipoRiesgo = raw.match(/"tipo_riesgo"\s*:\s*"([^"]+)"/)?.[1] ?? 'ninguno';
-    const confianza = Number(raw.match(/"confianza"\s*:\s*([0-9.]+)/)?.[1] ?? 0);
+    const confRaw = Number(raw.match(/"confianza"\s*:\s*(\d+(?:\.\d+)?)/)?.[1]);
+    const confianza = Number.isFinite(confRaw) ? confRaw : 0;
     // Fail-closed: a low-confidence VERDE upgrades to AMARILLO — the data
     // still gets masked before anything leaves.
     const incierto = !malicioso && color === 'VERDE' && confianza < CONFIANZA_MIN;
