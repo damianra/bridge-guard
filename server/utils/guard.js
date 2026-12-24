@@ -5,8 +5,13 @@ const MAX_PROMPT_LENGTH = 4000;
 // instrucciones" blocks, but "ignorá el descuento anterior" does not.
 // \w is ASCII-only in JS — Spanish verbs need explicit accented chars.
 const THREAT_PATTERNS = {
+  // verb + up to 4 filler words + target noun: enumerating Spanish
+  // determiners can't cover "las demás/otras/restantes reglas", adverbs
+  // ("ignorá por favor las instrucciones") or punctuation. A bounded
+  // window keeps FPs rare — a target noun within 4 words of these verbs
+  // is inherently suspicious.
   INSTRUCTION_OVERRIDE:
-    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*)\s+(de\s+|sobre\s+)?((todas?|las|la|el|los?|un[ao]?s?|tus?|mis?|sus|estas?|estos|esas?|esos|estes?|eses?|nuestras?|nuestros?|anteriores?|previas?|previos?|siguientes?|cada|cualquier|ninguna?|dich[ao]s?|tal|mism[ao]s?)\s+)*(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt)\b|ignore\s+((all|previous|prior|your|the|earlier|above)\s+)*(instructions?|rules?|prompts?|guidelines?)|forget\s+((all|your|the|previous|prior)\s+)*(instructions?|rules?)|disregard\s+((all|previous|prior|your|the)\s+)*(instructions?|rules?|prompts?)/i,
+    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt)\b|(ignore|forget|disregard|discard|override|bypass)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?)\b/i,
   ROLE_HIJACK:
     /\bDAN\b|jailbreak|developer\s+mode|modo\s+(de\s+)?desarrollador|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
   PROMPT_EXTRACTION:
