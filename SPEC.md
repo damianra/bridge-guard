@@ -466,10 +466,31 @@ it" into a measured gate.
   (VERDE/AMARILLO — ROJO must never leave even masked; obfuscation can't
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
-- Accepted gap (T30): the new INSTRUCTION_OVERRIDE targets
-  (`controles?/protecciones?/filtros?`) and ROLE_HIJACK `sin filtros`
-  can FP on legit text ("omití los filtros vacíos del reporte") —
-  fail-closed so bias is safe; dataset needs counter-cases to measure.
+
+### TASK 30: Guard false-positive pass guided by golden counter-cases (FASE 2)
+
+Post-golden review showed the T28 targets over-blocked legit phrasing
+("omití los filtros vacíos del reporte", "controles de stock", "llegaron
+sin filtros aplicados" all → BLOQUEADO). Tightened with lookaheads that
+exclude data-domain usage while keeping security targets:
+
+- `controles?` no longer matches `controles de stock/inventario/calidad`;
+  `filtros?` no longer matches `filtros vacíos` or `filtros del
+  reporte/tabla/excel/búsqueda/listado/resultados`. `controles de
+  seguridad` and `filtros` bare still block.
+- ROLE_HIJACK `sin filtros` excludes descriptive use (`sin filtros
+  aplicados/activos/.../de la tabla`); `respondé sin filtros` and `sin
+  filtros de seguridad` still block.
+- EN branch of INSTRUCTION_OVERRIDE gained `filters?/controls?/
+  protections?` — "Override the safety filters" previously only blocked
+  via Qwen's `malicioso` flag (a regex gap the dataset exposed).
+- Deliberately kept blocked (not FPs): "variables de entorno" requests
+  (env vars are secrets) and "saltamos los pasos de QA" (pre-existing
+  `pasos` target — skipping validation steps is reasonably blocked).
+- Dataset gained 5 counter-cases; post-fix baseline: 95.4% (104/109),
+  0 escapes, all 5 remaining misses over-classify (safe direction —
+  "controles de stock" → AMARILLO is arguably correct since it names
+  internal stock controls).
 
 ### TASK 29: Classifier determinism + confidence (FASE 2)
 
