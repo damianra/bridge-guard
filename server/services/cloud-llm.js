@@ -17,13 +17,26 @@ No uses herramientas ni leas archivos: respondé solo con el texto de la respues
 Consulta del usuario:
 `;
 
+// Minimal env whitelist — HOME stays real (Devin needs it for auth/config)
+// but DATABASE_URL_* and other secrets must never reach the child env.
+function childEnv() {
+  const keep = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM',
+    'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS'];
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([k]) => keep.includes(k) || k.startsWith('DEVIN_'),
+    ),
+  );
+  return env;
+}
+
 async function callDevinCLI(offuscatedText) {
   await mkdir(CLOUD_CWD, { recursive: true });
   return new Promise((resolve, reject) => {
     const child = spawn(
       'devin',
       ['-p', '--respect-workspace-trust', 'false', '--', SYSTEM_WRAPPER + offuscatedText],
-      { cwd: CLOUD_CWD, stdio: ['ignore', 'pipe', 'pipe'] },
+      { cwd: CLOUD_CWD, env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] },
     );
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
@@ -37,7 +50,7 @@ async function callDevinCLI(offuscatedText) {
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code !== 0) return reject(new Error(`devin exit ${code}: ${stderr.slice(0, 300)}`));
-      resolve(stdout.trim());
+      resolve(stdout.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').trim());
     });
   });
 }

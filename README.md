@@ -92,9 +92,10 @@ del 18%? ¿Qué proveedor alternativo tengo para MR00001?
 
 - Proper-name masking covers DB-loaded supplier/contact names plus a static
   list — production would need NER.
-- The "cloud" is the installed Devin CLI (`devin -p`, neutral cwd —
-  `CLOUD_LLM_MODE=devin`, set `simulated` for the template fallback, which
-  also kicks in automatically on CLI error/timeout).
+- The "cloud" is the installed Devin CLI (`devin -p`, neutral cwd +
+  whitelisted env — `CLOUD_LLM_MODE=devin`, set `simulated` for the
+  template fallback, which also kicks in on CLI error/timeout). The
+  no-tools restriction is prompt-level, not enforced sandboxing.
 - Ollama serializes generations by default (`OLLAMA_NUM_PARALLEL` to scale).
 - `prompt_original` is stored in `consultas_log` for internal audit; the
   history API truncates it to 100 chars.
