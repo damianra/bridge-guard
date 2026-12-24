@@ -9,9 +9,12 @@ anything can leave to the cloud, and responses are re-identified before display.
 
 ```
 prompt (raw)
+  → 0. GUARD — regex threat detection + """ sanitization
   → 1. CLASSIFY — local Qwen 3B sees the ORIGINAL text (it never leaves)
-  → 2a. RED or offline → local Qwen generates the answer with real context
-  → 2b. GREEN/YELLOW → OBFUSCATE → simulated cloud → RE-IDENTIFY
+       + flags malicious intent (injection, extraction, credentials)
+  → 2a. BLOQUEADO → polite refusal, audited in consultas_log
+  → 2b. RED or offline → local Qwen generates the answer with real context
+  → 2c. GREEN/YELLOW → OBFUSCATE → simulated cloud → RE-IDENTIFY
   → 3. persist to consultas_log + respond
 ```
 
@@ -19,6 +22,8 @@ prompt (raw)
 - **AMARILLO** — business data that can be masked: goes to the cloud with
   `[TYPE_HASH6]` placeholders only.
 - **ROJO** — strategic/confidential: never leaves; the local LLM answers.
+- **BLOQUEADO** — prompt-injection/jailbreak/extraction attempt: refused and
+  logged for audit (visible in the history panel).
 
 The obfuscator masks emails, phones, SKUs (`MR#####`), purchase orders (`OC-###`),
 amounts, margins, real supplier names and contacts loaded from the database.

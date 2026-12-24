@@ -1,3 +1,5 @@
+import { ShieldOff } from 'lucide-react';
+
 const COLORS = {
   VERDE: { dot: 'bg-emerald-500', text: 'text-emerald-700', label: 'Verde — seguro' },
   AMARILLO: { dot: 'bg-amber-400', text: 'text-amber-700', label: 'Amarillo — datos ofuscados' },
@@ -5,6 +7,16 @@ const COLORS = {
 };
 
 export default function SemaforoIndicator({ color, ruta }) {
+  if (color === 'BLOQUEADO') {
+    return (
+      <div className="flex items-center gap-2">
+        <ShieldOff className="w-4 h-4 text-stone-500" />
+        <span className="text-sm font-semibold text-stone-600">
+          Bloqueado por política de seguridad
+        </span>
+      </div>
+    );
+  }
   if (!color || !COLORS[color]) return null;
   const c = COLORS[color];
   return (

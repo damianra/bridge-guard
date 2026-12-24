@@ -3,6 +3,7 @@ import { classify } from '../services/classifier.js';
 import { respondLocally } from '../services/local-responder.js';
 import { callCloudLLM } from '../services/cloud-llm.js';
 import { offuscator } from '../utils/offuscator/engine.js';
+import { detectThreat, sanitizePrompt } from '../utils/guard.js';
 import { poolProductos, poolLog } from '../config/db.js';
 
 const router = Router();
@@ -77,7 +78,51 @@ router.post('/analizar', async (req, res) => {
   }
 
   try {
-    const { color, motivo } = await classify(prompt);
+    const amenaza = detectThreat(prompt);
+    const promptLimpio = sanitizePrompt(prompt);
+    const { color, motivo, malicioso, tipoRiesgo } = amenaza.threat
+      ? { color: 'BLOQUEADO', motivo: '', malicioso: true, tipoRiesgo: amenaza.patron }
+      : await classify(promptLimpio);
+
+    if (malicioso) {
+      const motivoBloqueo = amenaza.threat
+        ? `Patrón detectado: ${amenaza.patron}`
+        : `Señalado por el clasificador: ${tipoRiesgo}`;
+      const response =
+        'Tu consulta fue bloqueada por políticas de seguridad. Si creés que ' +
+        'es un error, reformulá sin instrucciones sobre el comportamiento del sistema.';
+      const tiempoMs = Date.now() - started;
+      try {
+        await persistLog({
+          promptOriginal: prompt,
+          promptOfuscado: null,
+          productoSku: productoSeleccionado?.sku ?? null,
+          classification: 'BLOQUEADO',
+          motivo: motivoBloqueo,
+          totalProtected: 0,
+          detallesProteccion: amenaza.threat
+            ? { patron: amenaza.patron, detalle: amenaza.detalle }
+            : { tipo_riesgo: tipoRiesgo },
+          modoOffline: !!offlineMode,
+          ruta: 'BLOQUEADO',
+          respuestaFinal: response,
+          tiempoMs,
+        });
+      } catch (err) {
+        console.error('[ai] no se pudo persistir consultas_log:', err.message);
+      }
+      return res.json({
+        response,
+        classification: 'BLOQUEADO',
+        motivoClasificacion: motivoBloqueo,
+        ruta: 'BLOQUEADO',
+        stats: { totalProtected: 0, byType: {} },
+        urlProtocolo: '',
+        offlineMode: !!offlineMode,
+        tiempoMs,
+      });
+    }
+
     const localOnly = !!offlineMode || color === 'ROJO';
     const ruta = localOnly ? 'LOCAL' : 'NUBE';
 
@@ -86,7 +131,7 @@ router.post('/analizar', async (req, res) => {
     if (productoSeleccionado?.proveedor_nombre) sessionData.proveedor = productoSeleccionado.proveedor_nombre;
     // Stats are computed on every route so "datos protegidos" is always shown;
     // the obfuscated text itself is only used (and persisted) on the NUBE route.
-    const { offuscatedText, map, stats } = offuscator.offuscate(prompt, sessionData);
+    const { offuscatedText, map, stats } = offuscator.offuscate(promptLimpio, sessionData);
     const promptOfuscado = localOnly ? null : offuscatedText;
 
     let response;
@@ -95,7 +140,7 @@ router.post('/analizar', async (req, res) => {
       const alternativas = productoSeleccionado?.sku
         ? await fetchAlternativas(productoSeleccionado.sku)
         : [];
-      response = await respondLocally(prompt, { producto: productoSeleccionado, alternativas });
+      response = await respondLocally(promptLimpio, { producto: productoSeleccionado, alternativas });
     } else {
       const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado });
       urlProtocolo = out.urlProtocolo;
