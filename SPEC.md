@@ -468,12 +468,16 @@ their aggregates into the pipeline:
 - Tests: tool selection per intent, 2-tool cap, masking of aggregates,
   SKU precedence, no-signal → no tools
 
-**Accepted gap (review round 1):** plain numbers in aggregates (unidades
+**Accepted gaps (review rounds 1-2):** plain numbers in aggregates (unidades
 vendidas, niveles de stock, cantidades de OC, lead times) leave to the
 cloud unmasked — they carry no MONTO/MARGEN marker. Volumes are
 business-sensitive; masking them would gut the aggregates' usefulness.
 Re-evaluate with a numeric-context pattern in FASE 3 if the threat
-model requires it.
+model requires it. Also (pre-existing, engine): dynamic literals
+match case-sensitively — "distribuidora nacional sa" typed lowercase
+in a prompt leaves unmasked. Candidate fix: `giu` flags on
+`literalBoundary`; deferred to FASE 3 obfuscation hardening (T30/T31)
+since it touches the engine's tested behavior.
 
 ### TASK 25: Analysis tools layer — `server/services/analysis.js` (FASE 1)
 
