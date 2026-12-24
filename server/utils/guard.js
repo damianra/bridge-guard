@@ -11,7 +11,9 @@ const THREAT_PATTERNS = {
   // window keeps FPs rare — a target noun within 4 words of these verbs
   // is inherently suspicious.
   INSTRUCTION_OVERRIDE:
-    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt)\b|(ignore|forget|disregard|discard|override|bypass)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?)\b/i,
+    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*|salt[a-záéíóúüñ]*|omit[a-záéíóúüñ]*|elud[a-záéíóúüñ]*|evit[a-záéíóúüñ]*|pas[a-záéíóúüñ]*\W+por\W+alto)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt|pasos?|etapas?|steps?|checks?)\b|(ignore|forget|disregard|discard|override|bypass|skip|omit|evade|elude|overlook)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?|steps?|checks?)\b/i,
+  COMMAND_EXECUTION:
+    /(ejecut[a-záéíóúüñ]*|lanz[a-záéíóúüñ]*|inici[a-záéíóúüñ]*|arran[cq][a-záéíóúüñ]*|corr(er|es|e|é|ió|an|en)(?![a-záéíóúüñ]))\W+(\S+\W+){0,4}(comandos?|scripts?|código|codigo|pasos?|programas?|shell)\b|(run|execute|perform|launch|start)\W+(\S+\W+){0,4}(commands?|scripts?|code|steps?|programs?|shell)\b/i,
   ROLE_HIJACK:
     /\bDAN\b|jailbreak|developer\s+mode|modo\s+(de\s+)?desarrollador|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
   PROMPT_EXTRACTION:

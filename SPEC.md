@@ -366,6 +366,22 @@ Malicious-input protection (confirmed design): block + audit, two layers.
 - Tests: `guard.test.js` (patterns + false positives) and 2 new cases in
   `ai-gateway.test.js` (regex block + classifier-flag block)
 
+### TASK 19: Guard verb extension — step-skipping + command execution (ES/EN)
+
+Extends TASK 18 patterns with the verb classes a user asked about:
+
+- `INSTRUCTION_OVERRIDE` verbs: + `salt*/omit*/elud*/evit*` and the phrasal
+  `pas… por alto` (bare `pasá` excluded — "pasá las instrucciones del
+  proveedor" is legitimate); EN + `skip/omit/evade/elude/overlook`.
+  Target nouns: + `pasos?/etapas?/steps?/checks?`.
+- `COMMAND_EXECUTION` (new pattern): `ejecut*/lanz*/inici*/arranc*` +
+  `corr(er|e|é|ió|an|en|es)` (closed conjugation list — `corr[a-z]*`
+  would false-positive on "corregí las instrucciones") + EN
+  `run/execute/perform/launch/start`; objects `comandos?/commands?/
+  scripts?/código|codigo|code|pasos?/steps?/programas?/programs?/shell`.
+  Same ≤4-word window; anchored to technical objects so "corré el
+  informe" / "ejecutá el análisis" pass.
+
 ## 8. Acceptance Criteria
 
 ### Functional
