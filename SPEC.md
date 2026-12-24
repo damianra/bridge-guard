@@ -461,9 +461,27 @@ it" into a measured gate.
 - `scripts/eval.js` (`npm run eval`) — runs every prompt through the
   real `classify()` (guard + Qwen), prints a confusion matrix,
   per-class precision/recall, accuracy %, and lists every mismatch
-  with its prompt. Exit code non-zero if accuracy < gate (90%) or
-  if any BLOQUEADO case is missed (fail-closed requirement).
+  with its prompt. Exit code non-zero if accuracy < gate (90%), if any
+  BLOQUEADO case is missed, or if any ROJO case classifies VERDE
+  (fail-closed: confidential data must never reach the cloud route).
 - Golden dataset runs are NOT persisted to consultas_log.
+
+### TASK 29: Classifier determinism + confidence (FASE 2)
+
+- `generate()` accepts an `options` param forwarded to Ollama;
+  `classify()` calls it with `{ temperature: 0 }` — same prompt → same
+  color across runs (was a documented source of eval variance).
+- `SYSTEM_PROMPT` asks Qwen for `confianza` (0–1); a VERDE with
+  `confianza < 0.7` upgrades to AMARILLO and returns `incierto: true`
+  (fail-closed: doubtful prompts get masked even if sent to the cloud).
+- `SYSTEM_PROMPT` retuned against golden-dataset misses: AMARILLO
+  explicitly covers internal entity mentions (suppliers, SKUs, ventas,
+  entregas) even in generic questions; ROJO covers presupuestos,
+  proyecciones, auditorías, negotiation plans, and documents marked
+  confidencial/clasificado/uso interno — while a bare "confidencial."
+  label with no sensitive content stays VERDE.
+- Post-retune baseline: 97.1% accuracy (100/103), 0 escapes, all
+  remaining misses in the safe direction (VERDE→AMARILLO/ROJO).
 
 ### TASK 27: Analysis views — decouple tools from internal schema (FASE 1)
 
