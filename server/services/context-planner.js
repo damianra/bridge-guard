@@ -11,7 +11,9 @@ import { offuscator } from '../utils/offuscator/engine.js';
 const MAX_TOOLS = 2;
 
 const money = (n) =>
-  `$${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+  n == null ? 's/d' : `$${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+
+const pct = (n) => (n == null ? 's/d' : `${Math.round(Number(n))}%`);
 
 const fecha = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '?');
 
@@ -39,7 +41,7 @@ const FORMATTERS = {
       .map(
         (p) =>
           `${p.proveedor}: costo ${money(p.costo_unitario)}, lead ${p.lead_dias}d, ` +
-          `confiabilidad ${p.confiabilidad_pct}%, envío ${money(p.costo_envio)}, ` +
+          `confiabilidad ${pct(p.confiabilidad_pct)}, envío ${money(p.costo_envio)}, ` +
           `pedido mín. ${money(p.pedido_minimo_monto)}${p.es_principal ? ' (principal)' : ''}`,
       )
       .join(' | ');
@@ -49,29 +51,35 @@ const FORMATTERS = {
     if (r.error) return r.error;
     const p = r.proveedor;
     const o = r.ordenes;
-    return `Proveedor ${p.nombre}: confiabilidad ${p.confiabilidad_pct}%, ` +
+    return `Proveedor ${p.nombre}: confiabilidad ${pct(p.confiabilidad_pct)}, ` +
       `entrega ${p.tiempo_entrega_min_dias}-${p.tiempo_entrega_max_dias}d, ` +
       `envío ${money(p.costo_envio)}, pedido mín. ${money(p.pedido_minimo_monto)}. ` +
       `OCs: ${o.total_ordenes} total (${o.recibidas} recibidas, ` +
       `${o.pendientes} pendientes, ${o.rechazadas} rechazadas), ` +
       `monto acumulado ${money(o.monto_total)}.`;
   },
-  ordenesPendientes: (r) =>
-    r.error ??
-    `OCs pendientes de aprobación (${r.pendientes.length}): ` +
-    r.pendientes
+  ordenesPendientes: (r) => {
+    if (r.error) return r.error;
+    const lista = r.pendientes
+      .slice(0, 15)
       .map(
         (o) =>
           `${o.orden_id} ${o.sku} ×${o.cantidad} ${money(o.monto_total)} ` +
           `a ${o.proveedor} (hace ${o.dias_pendiente}d)`,
       )
-      .join('; ') + '.',
-  stockBajo: (r) =>
-    r.error ??
-    `Productos bajo mínimo (${r.productos.length}): ` +
-    r.productos
+      .join('; ');
+    const resto = r.pendientes.length > 15 ? `; …y ${r.pendientes.length - 15} más` : '';
+    return `OCs pendientes de aprobación (${r.pendientes.length}): ${lista}${resto}.`;
+  },
+  stockBajo: (r) => {
+    if (r.error) return r.error;
+    const lista = r.productos
+      .slice(0, 15)
       .map((p) => `${p.sku} ${p.nombre} — ${p.stock_actual}/${p.stock_minimo} (${p.estado})`)
-      .join('; ') + '.',
+      .join('; ');
+    const resto = r.productos.length > 15 ? `; …y ${r.productos.length - 15} más` : '';
+    return `Productos bajo mínimo (${r.productos.length}): ${lista}${resto}.`;
+  },
   preciosCompetencia: (r) => {
     if (r.error) return r.error;
     const lista = r.competencia
@@ -93,8 +101,10 @@ function planTools(prompt, productoSku) {
     }
   };
 
+  // Word-boundary match — "andes" inside "si andes por ahí" must not
+  // trigger a supplier lookup.
   const provMatch = offuscator.proveedores.find((p) =>
-    texto.includes(String(p).toLowerCase()),
+    new RegExp(`(?<![\\p{L}\\p{N}_])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'iu').test(prompt ?? ''),
   );
   if (provMatch) add('performanceProveedor', { nombre: provMatch });
 
@@ -103,7 +113,7 @@ function planTools(prompt, productoSku) {
   if (/proveedor|alternativ|costo|compar|cotiz/.test(texto) && sku)
     add('compararProveedores', { sku });
   if (/stock|faltante|repositor|reposici[óo]n|quiebre/.test(texto)) add('stockBajo');
-  if (/orden|oc-|pendiente|aprobaci[óo]n|aprobar/.test(texto)) add('ordenesPendientes');
+  if (/\b[óo]rden(es)?\b|\bOC-\d|pendiente|aprobaci[óo]n|aprobar/.test(texto)) add('ordenesPendientes');
   if (/competencia|competidor|cadena/.test(texto) && sku) add('preciosCompetencia', { sku });
 
   return plan;

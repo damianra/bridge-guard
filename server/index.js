@@ -25,8 +25,10 @@ app.use('/api/ai', aiRouter);
 
 async function loadDynamicData() {
   try {
+    // Sin filtro de activo: un proveedor dado de baja puede seguir
+    // apareciendo en OCs históricas/pendientes — enmascararlo igual.
     const { rows } = await poolProductos.query(
-      'SELECT nombre, contacto FROM proveedores WHERE activo = 1',
+      'SELECT nombre, contacto FROM proveedores',
     );
     offuscator.setDynamicData({
       proveedores: rows.map((r) => r.nombre),

@@ -468,6 +468,13 @@ their aggregates into the pipeline:
 - Tests: tool selection per intent, 2-tool cap, masking of aggregates,
   SKU precedence, no-signal → no tools
 
+**Accepted gap (review round 1):** plain numbers in aggregates (unidades
+vendidas, niveles de stock, cantidades de OC, lead times) leave to the
+cloud unmasked — they carry no MONTO/MARGEN marker. Volumes are
+business-sensitive; masking them would gut the aggregates' usefulness.
+Re-evaluate with a numeric-context pattern in FASE 3 if the threat
+model requires it.
+
 ### TASK 25: Analysis tools layer — `server/services/analysis.js` (FASE 1)
 
 Semantic layer between the LLMs and the DB: fixed parameterized

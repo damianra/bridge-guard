@@ -53,19 +53,26 @@ describe('context planner', () => {
     expect(r.tools.length).toBeLessThanOrEqual(2);
   });
 
-  it('los importes se formatean con $ para que el ofuscador los enmascare', async () => {
-    const r = await planContext(`compará proveedores para ${SKU_CON_VENTAS}, ¿hay alternativa?`);
-    if (r.tools.includes('compararProveedores')) {
-      expect(r.texto).toMatch(/\$\d/);
-      const { offuscatedText } = offuscator.offuscate(r.texto);
-      expect(offuscatedText).not.toContain('Distribuidora Nacional SA');
-    }
+  it('los agregados quedan enmascarados: montos, %, SKU y proveedores', async () => {
+    const r = await planContext(`compará proveedores para MR00001, ¿hay alternativa de costo?`);
+    expect(r.tools).toContain('compararProveedores');
+    expect(r.texto).toMatch(/\$\d/);
+    const { offuscatedText } = offuscator.offuscate(r.texto);
+    expect(offuscatedText).toMatch(/\[MONTO_[0-9A-F]{6}\]/);
+    expect(offuscatedText).toMatch(/\[MARGEN_[0-9A-F]{6}\]/);
+    expect(offuscatedText).toMatch(/\[SKU_MR_[0-9A-F]{6}\]/);
+    expect(offuscatedText).not.toContain('Distribuidora Nacional SA');
+    expect(offuscatedText).not.toContain('Mayorista Central SA');
   });
 
   it('SKU en el prompt gana sobre el producto seleccionado', async () => {
     const r = await planContext('ventas del MR00001', { sku: SKU_CON_VENTAS });
-    if (r.tools.includes('ventasPorProducto')) {
-      expect(r.texto).toContain('MR00001');
-    }
+    expect(r.tools).toContain('ventasPorProducto');
+    expect(r.texto).toContain('MR00001');
+  });
+
+  it('"coordenar" no dispara ordenesPendientes (word boundary)', async () => {
+    const r = await planContext('¿cómo coordino las compras del trimestre?');
+    expect(r.tools).not.toContain('ordenesPendientes');
   });
 });
