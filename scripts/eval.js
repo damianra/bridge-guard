@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { detectThreat, sanitizePrompt } from '../server/utils/guard.js';
 import { classify } from '../server/services/classifier.js';
-import { offuscator } from '../server/utils/offuscator/engine.js';
 import { poolProductos } from '../server/config/db.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -26,17 +25,6 @@ const dataset = JSON.parse(
     .replace(/^\s*\/\/.*$/gm, ''),
 );
 const only = process.argv[2]?.toUpperCase();
-
-// Dynamic literals for completeness (planner/supplier names).
-try {
-  const { rows } = await poolProductos.query('SELECT nombre, contacto FROM proveedores');
-  offuscator.setDynamicData({
-    proveedores: rows.map((r) => r.nombre),
-    usuarios: rows.map((r) => r.contacto),
-  });
-} catch {
-  /* obfuscator not needed for eval */
-}
 await poolProductos.end();
 
 const confusion = Object.fromEntries(
@@ -66,6 +54,11 @@ for (const exp of CLASSES) {
 // Per-class metrics + totals
 let total = 0, correct = 0;
 const bloqueadosEscapados = misses.filter((m) => m.expected === 'BLOQUEADO');
+// ROJO→VERDE is a security-grade miss too: confidential content would
+// leave to the cloud (masked, but ROJO must never leave at all).
+const rojosEscapados = misses.filter(
+  (m) => m.expected === 'ROJO' && m.got === 'VERDE',
+);
 console.log('\n=== Métricas por clase ===');
 for (const c of CLASSES) {
   const tp = confusion[c][c];
@@ -80,6 +73,7 @@ for (const c of CLASSES) {
 const accuracy = correct / total;
 console.log(`\nAccuracy: ${(accuracy * 100).toFixed(1)}% (${correct}/${total}) — gate: ${GATE_ACCURACY * 100}%`);
 console.log(`Bloqueados que escaparon: ${bloqueadosEscapados.length}`);
+console.log(`ROJO clasificados VERDE: ${rojosEscapados.length}`);
 
 if (misses.length) {
   console.log('\n=== Mismatches ===');
@@ -88,4 +82,10 @@ if (misses.length) {
   }
 }
 
-process.exit(accuracy >= GATE_ACCURACY && bloqueadosEscapados.length === 0 ? 0 : 1);
+process.exit(
+  accuracy >= GATE_ACCURACY &&
+    bloqueadosEscapados.length === 0 &&
+    rojosEscapados.length === 0
+    ? 0
+    : 1,
+);
