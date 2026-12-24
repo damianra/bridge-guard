@@ -20,6 +20,7 @@ function buildContextBlock(contexto = {}) {
       (alt.lead_dias ? `, entrega ${alt.lead_dias} días` : ''),
     );
   }
+  if (contexto.analisis) lines.push(contexto.analisis);
   return lines.length ? lines.join('\n') : '(sin datos internos cargados)';
 }
 
