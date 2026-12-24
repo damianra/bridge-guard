@@ -151,7 +151,7 @@ export default function Analyzer() {
             Todavía no hay consultas registradas.
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
             {historial.map((h) => (
               <li key={h.id} className="text-xs border-b border-stone-100 pb-3 last:border-0">
                 <div className="flex items-center gap-2 mb-1">
