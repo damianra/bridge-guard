@@ -1,0 +1,87 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { OffuscatorEngine } from '../utils/offuscator/engine.js';
+
+let engine;
+beforeEach(() => {
+  engine = new OffuscatorEngine();
+  engine.setDynamicData({
+    proveedores: ['Frescos del Sur SA', 'Mayorista Central SA'],
+    usuarios: ['María González'],
+  });
+});
+
+describe('OffuscatorEngine.offuscate', () => {
+  it('ofusca emails, SKUs, proveedores, montos, márgenes, OCs y teléfonos', () => {
+    const { offuscatedText, stats } = engine.offuscate(
+      'Mail de pedidos@frescos.com por MR00001 de Frescos del Sur SA: $1.450, margen 14.5%, OC-007. Tel +54 11 5555-0105',
+    );
+    for (const raw of ['pedidos@frescos.com', 'MR00001', 'Frescos del Sur SA',
+      '$1.450', '14.5%', 'OC-007', '5555-0105']) {
+      expect(offuscatedText).not.toContain(raw);
+    }
+    for (const type of ['EMAIL', 'SKU_MR', 'PROVEEDOR', 'MONTO', 'MARGEN', 'ORDEN_COMPRA', 'TELEFONO']) {
+      expect(offuscatedText).toMatch(new RegExp(`\\[${type}_[A-F0-9]{6}\\]`));
+    }
+    expect(stats.total).toBeGreaterThanOrEqual(7);
+  });
+
+  it('ofusca nombres de usuarios (lista común + dinámica)', () => {
+    const { offuscatedText } = engine.offuscate(
+      'Hola Damian, hablalo con María González',
+    );
+    expect(offuscatedText).not.toContain('Damian');
+    expect(offuscatedText).not.toContain('María González');
+  });
+
+  it('no duplica placeholders si el mismo valor aparece varias veces', () => {
+    const { offuscatedText, map } = engine.offuscate('MR00001 y otra vez MR00001');
+    const placeholders = offuscatedText.match(/\[SKU_MR_[A-F0-9]{6}\]/g);
+    expect(placeholders).toHaveLength(2);
+    expect(new Set(placeholders).size).toBe(1);
+    expect(map.size).toBe(1);
+  });
+
+  it('ofusca sessionData antes que los patrones', () => {
+    const { offuscatedText, map } = engine.offuscate(
+      'consulta sobre el producto interno',
+      { producto_nombre: 'producto interno' },
+    );
+    expect(offuscatedText).toContain('[PRODUCTO_NOMBRE_');
+    expect(map.size).toBe(1);
+  });
+
+  it('maneja texto vacío y null sin romper', () => {
+    expect(engine.offuscate('').stats.total).toBe(0);
+    expect(engine.offuscate(null).offuscatedText).toBe('');
+    expect(engine.offuscate(undefined).offuscatedText).toBe('');
+  });
+
+  it('devuelve stats con total y byType correctos', () => {
+    const { stats } = engine.offuscate('a@b.com y c@d.com, MR00001');
+    expect(stats.byType.EMAIL).toBe(2);
+    expect(stats.byType.SKU_MR).toBe(1);
+    expect(stats.total).toBe(3);
+  });
+});
+
+describe('OffuscatorEngine.reidentify', () => {
+  it('reidentifica la respuesta con los valores originales', () => {
+    const original = 'El proveedor Frescos del Sur SA cotizó $1.450 para MR00001';
+    const { offuscatedText, map } = engine.offuscate(original);
+    const reidentified = engine.reidentify(`Respuesta: ${offuscatedText}`, map);
+    expect(reidentified).toContain(original);
+  });
+
+  it('no rompe si el mapa está vacío o falta un placeholder', () => {
+    expect(engine.reidentify('texto [MONTO_FFFFFF]', new Map()))
+      .toBe('texto [MONTO_FFFFFF]');
+    expect(engine.reidentify(null, new Map())).toBe('');
+  });
+});
+
+describe('OffuscatorEngine.placeholdersIn', () => {
+  it('lista placeholders presentes en un texto', () => {
+    const { offuscatedText } = engine.offuscate('MR00001 a $1.450 y MR00001 de nuevo');
+    expect(engine.placeholdersIn(offuscatedText)).toHaveLength(2);
+  });
+});
