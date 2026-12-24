@@ -64,11 +64,14 @@ export class OffuscatorEngine {
     }
 
     // 2. Dynamic literals from the DB, longest first to avoid partial hits.
+    //    Unicode-aware boundaries: \b fails on names like "Álvarez".
+    const literalBoundary = (name) =>
+      new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`, 'gu');
     for (const nombre of [...this.proveedores].sort((a, b) => b.length - a.length)) {
-      replaceByRegex(new RegExp(`\\b${escapeRegex(nombre)}\\b`, 'g'), 'PROVEEDOR');
+      replaceByRegex(literalBoundary(nombre), 'PROVEEDOR');
     }
     for (const usuario of [...this.usuarios].sort((a, b) => b.length - a.length)) {
-      replaceByRegex(new RegExp(`\\b${escapeRegex(usuario)}\\b`, 'g'), 'USUARIO');
+      replaceByRegex(literalBoundary(usuario), 'USUARIO');
     }
 
     // 3. Regex patterns.

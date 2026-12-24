@@ -56,6 +56,20 @@ describe('OffuscatorEngine.offuscate', () => {
     expect(engine.offuscate(undefined).offuscatedText).toBe('');
   });
 
+  it('ofusca montos sin separadores y no deja dígitos sueltos', () => {
+    const { offuscatedText } = engine.offuscate('cotizó $1450 y también $99.999.999');
+    expect(offuscatedText).not.toContain('1450');
+    expect(offuscatedText).not.toContain('99.999.999');
+    expect(offuscatedText).not.toMatch(/\$/);
+    expect(offuscatedText.match(/\[MONTO_[A-F0-9]{6}\]/g)).toHaveLength(2);
+  });
+
+  it('ofusca literales con caracteres no-ASCII en los bordes', () => {
+    engine.setDynamicData({ proveedores: ['Álvarez Hnos SA'], usuarios: [] });
+    const { offuscatedText } = engine.offuscate('llegó la oferta de Álvarez Hnos SA');
+    expect(offuscatedText).not.toContain('Álvarez Hnos SA');
+  });
+
   it('devuelve stats con total y byType correctos', () => {
     const { stats } = engine.offuscate('a@b.com y c@d.com, MR00001');
     expect(stats.byType.EMAIL).toBe(2);

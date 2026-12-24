@@ -208,7 +208,8 @@ the map.
 - `COD_PROV`: `\bPROV-\d{4,}\b` (in case the user types codes)
 - `ORDEN_COMPRA`: `\bOC-\d{3,}\b` (covers real OC-001)
 - `SKU_MR`: `\bMR\d{5}\b` (covers the 1,471 real SKUs)
-- `MONTO`: `\$\s?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\bUSD\s?\d[\d.,]*`
+- `MONTO`: `\$\s?\d(?:[\d.,]*\d)?|\bUSD\s?\d(?:[\d.,]*\d)?` — always ends on a
+  digit; `$1450` without separators must not leak trailing digits
 - `MARGEN`: `\b\d{1,3}(?:[.,]\d{1,2})?\s?%`
 - `USUARIOS_COMUNES`: base list (Damian, María, ...) — merged with
   `proveedores.contacto` loaded from the DB
