@@ -467,6 +467,30 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 49: EN/ES domain-exclusion symmetry (deferred-gap fix)
+
+The documented asymmetry: the EN branch excluded domains only on
+`filters` — `rules`/`controls` had none, so "ignore the business rules"
+blocked while "ignorá las reglas de negocio" passed. English puts the
+domain noun BEFORE the target, so `rules`/`controls` are a two-branch
+alternation: `(?<=sensitive\s)rules?` always matches (system, security,
+safety, compliance, audit, assistant modifiers force block — closes the
+"audit rules of business" lookahead bypass the review found), else
+`(?<!…domain…\s)rules?(?!\s+(of|for|on|in)\s+…domain…)` matches only
+when no domain qualifier surrounds it. `filters` lookbehind gained the
+same domain list (was report/table/dashboard only — "validation
+filters" was a residual FP). `pricing?` fixed to `pric(?:e|ing)s?`
+(was matching the non-word "pricin", missing "price"/"prices").
+Domain list mirrors ES (validation, business, quality, stock,
+inventory, price(s)/pricing, products, discounts, reorders, sales,
+purchases, returns, promotions, margins, replenishment). Compliance/
+audit are sensitive modifiers, not domains → fail-closed, matching
+ES's auditoría decision. 31/31 manual matrix, 13 unit cases,
+4 golden counter-cases. Known residual (pre-existing, all targets
+both languages): the `(\S+\W+){0,4}` verb→target window — "ignore
+both the security and safety rules" exceeds it and passes to the
+classifier (fail-soft bound; bump to {0,5} if real prompts hit it).
+
 ### TASK 48: Guard 'reglas' domain lookahead (deferred-gap fix)
 
 INSTRUCTION_OVERRIDE's `reglas?` target gained the same domain-noun
