@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 44: Historial filter + pagination UI (FASE 6)
+
+`/api/ai/historial` gained `offset` + `classification` (allowlist
+VERDE/AMARILLO/ROJO/BLOQUEADO) params on top of `limit`. Analyzer's
+history aside now has color filter chips (Todos/VERDE/AMARILLO/ROJO/
+BLOQUEADO) that refetch filtered, and a "Cargar más" button that
+appends the next page — hidden when a page returns < 20 rows.
+Per-user scoping (T24) unchanged.
+
 ### TASK 46: Literal matching hardening (deferred-gap fix)
 
 The T26 review caught a real leak: obfuscator literals were

@@ -12,13 +12,22 @@ export default function Analyzer() {
   const [cargando, setCargando] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
   const [historial, setHistorial] = useState([]);
+  const [filtroHistorial, setFiltroHistorial] = useState('');
+  const [hayMas, setHayMas] = useState(false);
+  const PAGE = 20;
+
+  const cargarHistorial = async (offset = 0, append = false, filtro = filtroHistorial) => {
+    const d = await fetchHistorial(PAGE, offset, filtro);
+    setHistorial((prev) => (append ? [...prev, ...d.historial] : d.historial));
+    setHayMas(d.historial.length === PAGE);
+  };
 
   useEffect(() => {
     fetchProductos().then((d) => {
       setProductos(d.productos);
       setProductosFallback(d.fallback);
     });
-    fetchHistorial().then((d) => setHistorial(d.historial));
+    cargarHistorial();
   }, []);
 
   const productoSel = productos.find((p) => p.sku === skuSel) ?? null;
@@ -28,7 +37,7 @@ export default function Analyzer() {
     const res = await analizarPrompt(prompt, productoSel, offlineMode);
     setResultado(res);
     setCargando(false);
-    fetchHistorial().then((d) => setHistorial(d.historial));
+    cargarHistorial();
   };
 
   return (
@@ -165,9 +174,27 @@ export default function Analyzer() {
           <History className="w-4 h-4" />
           Historial
         </h3>
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {['', 'VERDE', 'AMARILLO', 'ROJO', 'BLOQUEADO'].map((c) => (
+            <button
+              key={c || 'todos'}
+              type="button"
+              onClick={() => { setFiltroHistorial(c); cargarHistorial(0, false, c); }}
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                filtroHistorial === c
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              {c || 'Todos'}
+            </button>
+          ))}
+        </div>
         {historial.length === 0 ? (
           <p className="text-xs text-stone-400">
-            Todavía no hay consultas registradas.
+            {filtroHistorial
+              ? 'Sin resultados para este filtro.'
+              : 'Todavía no hay consultas registradas.'}
           </p>
         ) : (
           <ul className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
@@ -188,6 +215,15 @@ export default function Analyzer() {
               </li>
             ))}
           </ul>
+        )}
+        {hayMas && (
+          <button
+            type="button"
+            onClick={() => cargarHistorial(historial.length, true)}
+            className="mt-3 w-full rounded-lg bg-stone-100 text-stone-600 px-3 py-2 text-xs font-semibold hover:bg-stone-200 transition"
+          >
+            Cargar más
+          </button>
         )}
       </aside>
     </div>
