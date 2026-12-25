@@ -29,6 +29,7 @@ const STRINGS = {
     'stage.decisionLine': 'Classification',
     'stage.route.nube': 'cloud',
     'stage.route.local': 'local',
+    'stage.route.bloqueado': 'blocked',
     'result.simulated': 'Simulated response — the cloud did not answer',
     'result.localFallback': 'Local model unavailable — nothing left the machine',
     'result.gatewayError': 'Gateway error — nothing left the machine',
@@ -50,6 +51,10 @@ const STRINGS = {
     'semaforo.bloqueado': 'Blocked by security policy',
     'semaforo.local': 'Resolved locally',
     'semaforo.nube': 'Sent to cloud (obfuscated)',
+    'color.VERDE': 'Green',
+    'color.AMARILLO': 'Yellow',
+    'color.ROJO': 'Red',
+    'color.BLOQUEADO': 'Blocked',
     'api.closed': 'The connection closed with no response.',
     'api.unreachable':
       'Could not reach the gateway. Check that the API is running ' +
@@ -81,6 +86,7 @@ const STRINGS = {
     'stage.decisionLine': 'Clasificación',
     'stage.route.nube': 'nube',
     'stage.route.local': 'local',
+    'stage.route.bloqueado': 'bloqueado',
     'result.simulated': 'Respuesta simulada — la nube no respondió',
     'result.localFallback': 'Modelo local no disponible — nada salió de la máquina',
     'result.gatewayError': 'Error del gateway — nada salió de la máquina',
@@ -102,6 +108,10 @@ const STRINGS = {
     'semaforo.bloqueado': 'Bloqueado por política de seguridad',
     'semaforo.local': 'Resuelto local',
     'semaforo.nube': 'Enviado a nube (ofuscado)',
+    'color.VERDE': 'Verde',
+    'color.AMARILLO': 'Amarillo',
+    'color.ROJO': 'Rojo',
+    'color.BLOQUEADO': 'Bloqueado',
     'api.closed': 'La conexión se cerró sin respuesta.',
     'api.unreachable':
       'No se pudo contactar al gateway. Revisá que la API esté corriendo ' +

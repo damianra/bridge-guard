@@ -50,7 +50,7 @@ export default function Analyzer() {
     const res = await analizarPromptStream(prompt, productoSel, offlineMode, (e) => {
       setEtapa(
         e.stage === 'decision'
-          ? `${t('stage.decisionLine')}: ${e.color} → ${t(e.ruta === 'NUBE' ? 'stage.route.nube' : 'stage.route.local')}`
+          ? `${t('stage.decisionLine')}: ${t(`color.${e.color}`)} → ${t(e.ruta === 'NUBE' ? 'stage.route.nube' : 'stage.route.local')}`
           : (ETAPA_LABEL[e.stage] ?? e.stage),
       );
     });
@@ -234,7 +234,7 @@ export default function Analyzer() {
                   : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
               }`}
             >
-              {c || t('history.all')}
+              {c ? t(`color.${c}`) : t('history.all')}
             </button>
           ))}
         </div>
@@ -251,7 +251,7 @@ export default function Analyzer() {
                 <div className="flex items-center gap-2 mb-1">
                   <SemaforoIndicator color={h.classification} />
                   <span className="text-stone-400 ml-auto">
-                    {h.ruta ?? '—'} · {h.tiempo_total_ms ?? '?'}ms
+                    {h.ruta ? t(`stage.route.${h.ruta.toLowerCase()}`) : '—'} · {h.tiempo_total_ms ?? '?'}ms
                   </span>
                 </div>
                 <p className="text-stone-600 line-clamp-2">{h.prompt_preview}</p>
