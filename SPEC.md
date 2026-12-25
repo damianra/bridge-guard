@@ -447,6 +447,35 @@ mitigates targeted brute force, but distributed password-spraying
 remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
 origin (default `http://localhost:5173`).
 
+### TASK 25: Analysis tools layer — `server/services/analysis.js` (FASE 1)
+
+Semantic layer between the LLMs and the DB: fixed parameterized
+aggregate queries the pipeline can call — no free SQL ever reaches a
+model. All tools run on `poolProductos` (RO), `SELECT` only,
+internal `LIMIT` cap, and return aggregates (never raw rows).
+
+Tools over real `mercadoraiz-db` tables:
+
+- `ventasPorProducto(sku, desde?, hasta?)` — ventas joined to
+  productos: total units, sale records, per-channel breakdown
+  (MAYOR/WEB/POS), date range covered
+- `topProductos(categoria?, n)` — units-sold ranking joined to
+  productos (category filter optional)
+- `compararProveedores(sku)` — producto_proveedor join proveedores:
+  costo_unitario, lead_dias, confiabilidad, costo_envio, pedido
+  mínimo, es_principal — per supplier
+- `performanceProveedor(nombre)` — supplier row + ordenes_compra
+  aggregates: total OCs, monto, received/pending/rejected counts
+- `ordenesPendientes()` — OCs in PENDIENTE_APROBACION with sku,
+  supplier, monto, age
+- `stockBajo()` — productos where stock_actual <= stock_minimo
+- `preciosCompetencia(sku)` — latest snapshot per cadena from
+  precios_competencia
+
+Exported as a `TOOLS` registry `{nombre: {descripcion, run}}` so the
+context planner (T26) can introspect. Unit tests against the real DB
+(assert shape + aggregates, not values).
+
 ### TASK 24: Documentation pass — README completeness
 
 Docs-only task. Bring `README.md` up to date with the current system:
