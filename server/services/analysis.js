@@ -60,7 +60,8 @@ async function compararProveedores({ sku }) {
     `SELECT pr.nombre AS proveedor, pp.costo_unitario, pp.lead_dias,
             pp.es_principal,
             pr.confiabilidad_pct, pr.costo_envio, pr.pedido_minimo_monto,
-            pr.tiempo_entrega_dias
+            pr.tiempo_entrega_dias,
+            pr.tiempo_entrega_min_dias, pr.tiempo_entrega_max_dias
      FROM producto_proveedor pp
      JOIN proveedores pr ON pr.id = pp.proveedor_id
      WHERE pp.producto_id = $1 AND pp.activo = 1 AND pr.activo = 1
@@ -115,6 +116,83 @@ async function stockBajo() {
   return { productos: rows };
 }
 
+// Deterministic replenishment metrics — the pipeline computes the
+// formulas; the answering LLM only writes the report narrative.
+// A 3B model cannot do multi-step arithmetic reliably, so velocity,
+// EOQ, safety stock, ROP, landed cost and margins are calculated here
+// from real columns and injected as computed values.
+async function metricasRecompra({ sku }) {
+  const producto = await productoPorSku(sku);
+  if (!producto) return { error: `producto ${sku} no existe` };
+
+  const { rows: [v] } = await poolProductos.query(
+    `SELECT coalesce(sum(unidades),0)::int AS unidades,
+            count(*)::int AS registros,
+            min(fecha) AS desde, max(fecha) AS hasta,
+            greatest(1, (max(fecha) - min(fecha)))::int AS dias_span
+     FROM ventas WHERE producto_id = $1`,
+    [producto.id],
+  );
+  const velocidad = v.unidades > 0 ? v.unidades / v.dias_span : 0;
+
+  const { rows: proveedores } = await poolProductos.query(
+    `SELECT pr.nombre, pp.costo_unitario, pp.lead_dias,
+            pr.confiabilidad_pct, pr.costo_envio, pr.pedido_minimo_monto,
+            pr.tiempo_entrega_dias,
+            pr.tiempo_entrega_min_dias, pr.tiempo_entrega_max_dias,
+            pp.es_principal
+     FROM producto_proveedor pp
+     JOIN proveedores pr ON pr.id = pp.proveedor_id
+     WHERE pp.producto_id = $1 AND pp.activo = 1 AND pr.activo = 1
+     ORDER BY pp.costo_unitario ASC`,
+    [producto.id],
+  );
+
+  const HOLDING_PCT = 0.25; // costo anual de mantener = 25% del costo unitario
+  const leadMedio = (p) => {
+    if (p.lead_dias != null) return p.lead_dias;
+    const { tiempo_entrega_min_dias: min, tiempo_entrega_max_dias: max } = p;
+    if (min != null && max != null) return (min + max) / 2;
+    return p.tiempo_entrega_dias ?? null;
+  };
+
+  const metricas = proveedores.map((p) => {
+    const lead = leadMedio(p);
+    const unidadesMin = p.pedido_minimo_monto > 0
+      ? Math.floor(p.pedido_minimo_monto / p.costo_unitario)
+      : null;
+    const landed = p.costo_unitario + (unidadesMin ? p.costo_envio / unidadesMin : 0);
+    const demandaAnual = velocidad * 365;
+    const eoq = demandaAnual > 0 && p.costo_envio > 0
+      ? Math.ceil(Math.sqrt((2 * demandaAnual * p.costo_envio) / (HOLDING_PCT * p.costo_unitario)))
+      : null;
+    const ss = lead != null
+      ? Math.ceil(velocidad * lead * (1 - (p.confiabilidad_pct ?? 0) / 100))
+      : null;
+    const rop = lead != null ? Math.ceil(velocidad * lead) + (ss ?? 0) : null;
+    const margenActual = producto.precio_venta > 0
+      ? (producto.precio_venta - landed) / producto.precio_venta
+      : null;
+    return {
+      proveedor: p.nombre, es_principal: !!p.es_principal,
+      costo_unitario: p.costo_unitario, confiabilidad_pct: p.confiabilidad_pct,
+      envio: p.costo_envio, pedido_minimo_monto: p.pedido_minimo_monto,
+      lead_medio_dias: lead, unidades_min_pedido: unidadesMin,
+      landed_unitario: +landed.toFixed(2), eoq,
+      stock_seguridad: ss, punto_reposicion: rop,
+      margen_actual_pct: margenActual != null ? +(margenActual * 100).toFixed(1) : null,
+    };
+  });
+
+  return {
+    producto,
+    velocidad_diaria: +velocidad.toFixed(2),
+    dias_cobertura: velocidad > 0 ? +(producto.stock_actual / velocidad).toFixed(1) : null,
+    ventas: v,
+    proveedores: metricas,
+  };
+}
+
 async function preciosCompetencia({ sku }) {
   const producto = await productoPorSku(sku);
   if (!producto) return { error: `producto ${sku} no existe` };
@@ -157,6 +235,10 @@ export const TOOLS = {
   preciosCompetencia: {
     descripcion: 'Último precio por cadena competidora para un SKU',
     run: preciosCompetencia,
+  },
+  metricasRecompra: {
+    descripcion: 'Métricas determinísticas de recompra: velocidad, EOQ, SS, ROP, landed cost, margen',
+    run: metricasRecompra,
   },
 };
 

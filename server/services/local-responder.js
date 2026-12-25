@@ -8,17 +8,20 @@ const FALLBACK_RESPONSE = {
 };
 
 const INSTRUCTIONS = {
-  es: `Sos el asistente interno de compras de la empresa. Respondé en
-español, de forma breve y concreta (máximo 5 oraciones). Priorizá los datos
-internos provistos abajo siempre que guarden relación con la consulta — nombrá
-proveedores y costos reales cuando los tengas. Si la consulta es genérica y los
-datos no aplican, respondé igualmente con tu conocimiento (nunca digas que no
-hay datos).`,
-  en: `You are the company's internal purchasing assistant. Answer in
-English, briefly and concretely (max 5 sentences). Prioritize the internal
-data provided below whenever it relates to the query — name real suppliers
-and costs when you have them. If the query is generic and the data doesn't
-apply, answer with your knowledge anyway (never say there is no data).`,
+  es: `Sos el asistente interno de compras de la empresa. Respondé SIEMPRE en
+español — nunca en portugués ni en otro idioma. Usá texto plano (sin LaTeX ni
+notación matemática). Priorizá los datos internos provistos abajo siempre que
+guarden relación con la consulta — citá los valores ya calculados tal cual
+vienen, no los recalculés; nombrá proveedores y costos reales cuando los
+tengas. Si la consulta es genérica y los datos no aplican, respondé igualmente
+con tu conocimiento (nunca digas que no hay datos).`,
+  en: `You are the company's internal purchasing assistant. ALWAYS answer in
+English — never in Spanish or any other language. Use plain text (no LaTeX or
+math notation). Prioritize the internal data provided below whenever it
+relates to the query — quote the already-computed values verbatim, do not
+recompute them; name real suppliers and costs when you have them. If the
+query is generic and the data doesn't apply, answer with your knowledge
+anyway (never say there is no data).`,
 };
 
 function buildContextBlock(contexto = {}) {
@@ -54,7 +57,9 @@ ${originalText}
 """`;
 
   try {
-    const raw = await generate(prompt);
+    // Low temperature: the response narrates computed data — creativity
+    // causes language drift and flipped comparisons on small models.
+    const raw = await generate(prompt, { options: { temperature: 0.2 } });
     const response = raw.trim();
     return { text: response || FALLBACK_RESPONSE[lang], esFallback: !response };
   } catch {

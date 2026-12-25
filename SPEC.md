@@ -467,6 +467,31 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 54: Deterministic replenishment metrics + bilingual planner
+
+User insight: asking a 3B model to *calculate* produces template-recital
+with invented numbers — the pipeline must compute and the LLM narrate.
+
+- `analysis.js metricasRecompra` — new tool computing from real columns:
+  demand velocity (units/span days), days of cover, EOQ (S=shipping,
+  H=25% of unit cost), safety stock (velocity × lead × (1−reliability)),
+  reorder point, landed unit cost (shipping amortized over the min-order
+  in units), current margin vs precio_venta. Lead falls back
+  `pp.lead_dias → proveedor min/max midpoint → tiempo_entrega_dias`.
+- `context-planner.js` — formatter emits computed values only; planner
+  keywords now bilingual (es/en) — post-T53 EN prompts were getting zero
+  context injection. `metricasRecompra` rule sits early so it pairs with
+  `ventasPorProducto` within MAX_TOOLS=2.
+- `analysis.js compararProveedores` — `lead nulld` fix: renders the
+  supplier min–max range when `pp.lead_dias` is NULL (seed case).
+- `local-responder.js` — `temperature: 0.2` (was Ollama default ~0.8:
+  caused language drift to Portuguese and flipped comparisons);
+  INSTRUCTIONS now enforce reply language, plain text, and "quote the
+  computed values verbatim — do not recompute".
+- Verified live: complex restock-briefing prompt on MR00009 → ROJO,
+  tools `metricasRecompra`+`ventasPorProducto`, report narrates correct
+  computed values (EOQ 101/121, landed $2.479/$2.593, margins 26.1/22.7%).
+
 ### TASK 53: i18n — English default UI + optional Spanish
 
 User decision: the app ships in English with a language toggle.
