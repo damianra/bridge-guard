@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mercadoraiz
+          POSTGRES_PASSWORD: dev-local-2026
+          POSTGRES_DB: mercadoraiz-db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mercadoraiz"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL_PRODUCTOS: postgres://mercadoraiz:dev-local-2026@localhost:5432/mercadoraiz-db
+      DATABASE_URL_LOG: postgres://mercadoraiz:dev-local-2026@localhost:5432/bridgeguard
+      JWT_SECRET: ci-jwt-secret-do-not-use-in-prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Setup databases
+        env:
+          PGPASSWORD: dev-local-2026
+        run: |
+          psql -h localhost -U mercadoraiz -d mercadoraiz-db -f scripts/ci-schema.sql -v ON_ERROR_STOP=1 -q
+          psql -h localhost -U mercadoraiz -d mercadoraiz-db -f scripts/ci-seed.sql -v ON_ERROR_STOP=1 -q
+          psql -h localhost -U mercadoraiz -d postgres -c "CREATE DATABASE bridgeguard;"
+          psql -h localhost -U mercadoraiz -d bridgeguard -f scripts/init.sql -v ON_ERROR_STOP=1 -q
+      - run: npm test
+      - run: npm run build
+
+  eval:
+    # Golden-dataset gate (~100 prompts x Ollama qwen2.5:3b): manual trigger
+    # or push to main — too heavy for every PR (~2GB model pull).
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Ollama + model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve &
+          until curl -sf http://localhost:11434/api/tags > /dev/null; do sleep 1; done
+          ollama pull qwen2.5:3b
+      - run: npm run eval
