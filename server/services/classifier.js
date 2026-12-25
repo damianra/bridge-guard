@@ -47,16 +47,21 @@ Respondé SOLO con JSON: {"color": "...", "motivo": "...", "malicioso": false, "
 
 const CONFIANZA_MIN = 0.7;
 
-const FALLBACK = {
+const FALLBACK_MOTIVO = {
+  es: 'Fallback: clasificador no disponible o respuesta inválida',
+  en: 'Fallback: classifier unavailable or invalid response',
+};
+
+const fallback = (lang) => ({
   color: 'AMARILLO',
-  motivo: 'Fallback: clasificador no disponible o respuesta inválida',
+  motivo: FALLBACK_MOTIVO[lang] ?? FALLBACK_MOTIVO.en,
   malicioso: false,
   tipoRiesgo: 'ninguno',
   confianza: 0,
   incierto: false,
-};
+});
 
-export async function classify(originalText) {
+export async function classify(originalText, lang = 'es') {
   try {
     // Catalog digest (T52) — A/B measured: a 3B model drifts to
     // over-ROJO with the extra tokens (91.7% vs 94.7% accuracy). Opt-in
@@ -79,6 +84,6 @@ export async function classify(originalText) {
     if (incierto) color = 'AMARILLO';
     return { color, motivo, malicioso, tipoRiesgo, confianza, incierto };
   } catch {
-    return { ...FALLBACK };
+    return fallback(lang);
   }
 }
