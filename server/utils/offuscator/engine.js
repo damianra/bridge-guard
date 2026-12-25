@@ -3,6 +3,10 @@ import { PATTERNS, USUARIOS_COMUNES } from './patterns.js';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Unicode-aware boundaries: \b fails on names like "Álvarez".
+const literalBoundary = (name) =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`, 'gu');
+
 export class OffuscatorEngine {
   constructor() {
     this.proveedores = [];
@@ -71,9 +75,6 @@ export class OffuscatorEngine {
     }
 
     // 3. Dynamic literals from the DB, longest first to avoid partial hits.
-    //    Unicode-aware boundaries: \b fails on names like "Álvarez".
-    const literalBoundary = (name) =>
-      new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`, 'gu');
     for (const nombre of [...this.proveedores].sort((a, b) => b.length - a.length)) {
       replaceByRegex(literalBoundary(nombre), 'PROVEEDOR');
     }
@@ -96,6 +97,19 @@ export class OffuscatorEngine {
 
   placeholdersIn(text) {
     return [...new Set([...text.matchAll(/\[[A-Z_]+_[A-F0-9]{6}\]/g)].map((m) => m[0]))];
+  }
+
+  // T32: detect the cloud echoing an original sensitive value — the value
+  // should be unknown to it (it only saw placeholders). Runs BEFORE
+  // reidentify so real placeholders can't produce false hits.
+  scanCloudResponse(response, map) {
+    if (!response || !map?.size) return { posibleFuga: false, coincidencias: [] };
+    // >=3 chars avoids FP noise on tiny values; boundary-aware matching
+    // avoids substring FPs ("$10" must not hit "$100.000").
+    const coincidencias = [...map.values()]
+      .map((v) => String(v))
+      .filter((v) => v.length >= 3 && literalBoundary(v).test(response));
+    return { posibleFuga: coincidencias.length > 0, coincidencias };
   }
 }
 
