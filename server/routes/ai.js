@@ -234,7 +234,7 @@ router.post('/analizar', async (req, res) => {
         classification: color,
         motivo,
         totalProtected: stats.total,
-        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga },
+        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga, es_simulado: simulado },
         modoOffline: !!offlineMode,
         ruta,
         respuestaFinal: response,
