@@ -480,6 +480,12 @@ refresh-retry); Analyzer shows a live stage line while processing.
 No token-level streaming: reidentify needs the complete cloud response
 and the local responder's placeholders can span chunk boundaries —
 deliberately stage-level only.
+emit/done are crash-proof against client disconnects (closed flag +
+res.writableEnded + try/catch — review found writes on a dead socket
+could take the process down; the pipeline still completes for the audit
+log even when the client is gone). No heartbeat yet — localhost has no
+proxy; add `': ping'` frames if deployed behind nginx/ingress where
+60s+ idle Devin calls could be cut.
 
 ### TASK 44: Historial filter + pagination UI (FASE 6)
 

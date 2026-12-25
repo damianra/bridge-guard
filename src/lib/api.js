@@ -10,27 +10,9 @@ export function fetchProductos() {
   return request('/api/productos').catch(() => ({ productos: [], fallback: true }));
 }
 
-export function analizarPrompt(prompt, productoSeleccionado, offlineMode) {
-  return request('/api/ai/analizar', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt, productoSeleccionado, offlineMode }),
-  }).catch(() => ({
-    response:
-      'No se pudo contactar al gateway. Revisá que la API esté corriendo ' +
-      'y reintentá. Nada fue enviado a servicios externos.',
-    classification: null,
-    motivoClasificacion: '',
-    ruta: null,
-    stats: { totalProtected: 0, byType: {} },
-    urlProtocolo: '',
-    offlineMode: !!offlineMode,
-  }));
-}
-
 // SSE variant: same POST but the server streams progress stages; each
-// event hits onStage; resolves with the final `done` payload (same
-// shape as analizarPrompt). Falls back to the friendly error payload.
+// event hits onStage; resolves with the final `done` payload.
+// Falls back to the friendly error payload.
 export async function analizarPromptStream(prompt, productoSeleccionado, offlineMode, onStage) {
   try {
     const res = await apiFetch('/api/ai/analizar?stream=1', {

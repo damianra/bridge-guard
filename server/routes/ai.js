@@ -84,13 +84,24 @@ router.post('/analizar', async (req, res) => {
     });
     res.flushHeaders();
   }
+  let closed = false;
+  req.on('close', () => { closed = true; });
   const emit = (stage, data = {}) => {
-    if (stream) res.write(`data: ${JSON.stringify({ stage, ...data })}\n\n`);
+    if (!stream || closed || res.writableEnded) return;
+    try {
+      res.write(`data: ${JSON.stringify({ stage, ...data })}\n\n`);
+    } catch {
+      closed = true; // client gone — stop emitting, keep pipeline for audit
+    }
   };
   const done = (payload) => {
     if (!stream) return res.json(payload);
-    res.write(`data: ${JSON.stringify({ stage: 'done', ...payload })}\n\n`);
-    res.end();
+    if (!closed && !res.writableEnded) {
+      try {
+        res.write(`data: ${JSON.stringify({ stage: 'done', ...payload })}\n\n`);
+      } catch { /* socket already dead */ }
+    }
+    try { res.end(); } catch { /* socket already dead */ }
   };
 
   if (!prompt?.trim()) {

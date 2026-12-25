@@ -221,3 +221,30 @@ describe('GET /health + /ready (T41)', () => {
     }
   });
 });
+
+describe('POST /api/ai/analizar?stream=1 (T43)', () => {
+  it('emite stages SSE y el payload final llega como done', async () => {
+    const res = await realFetch(`${base}/api/ai/analizar?stream=1`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ prompt: PROMPT_SENSIBLE, offlineMode: false }),
+    });
+    expect(res.headers.get('content-type')).toBe('text/event-stream');
+    const text = await res.text();
+    const events = text.split('\n\n')
+      .map((c) => c.trim())
+      .filter((c) => c.startsWith('data: '))
+      .map((c) => JSON.parse(c.slice(6)));
+    const stages = events.map((e) => e.stage);
+    expect(stages).toContain('analizando');
+    expect(stages).toContain('decision');
+    expect(stages[stages.length - 1]).toBe('done');
+    const donePayload = events[events.length - 1];
+    expect(donePayload.classification).toBe('AMARILLO');
+    expect(donePayload.ruta).toBe('NUBE');
+    // stages never carry prompt content
+    for (const e of events.slice(0, -1)) {
+      expect(JSON.stringify(e)).not.toContain('Frescos');
+    }
+  });
+});
