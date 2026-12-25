@@ -471,15 +471,22 @@ it" into a measured gate.
 
 The documented asymmetry: the EN branch excluded domains only on
 `filters` — `rules`/`controls` had none, so "ignore the business rules"
-blocked while "ignorá las reglas de negocio" passed. EN `rules` now has
-a domain lookbehind+lookahead pair (English puts the domain word BEFORE
-the noun: "business rules" — `(?<!\b…domain…\s)rules?`, plus `of/for`
-forms after); `controls` matches ES's stock/inventory/quality
-exclusions. Domain list mirrors ES (validation, business, quality,
-stock, inventory, pricing, products, discounts, reorders, sales,
+blocked while "ignorá las reglas de negocio" passed. English puts the
+domain noun BEFORE the target, so `rules`/`controls` are a two-branch
+alternation: `(?<=sensitive\s)rules?` always matches (system, security,
+safety, compliance, audit, assistant modifiers force block — closes the
+"audit rules of business" lookahead bypass the review found), else
+`(?<!…domain…\s)rules?(?!\s+(of|for|on|in)\s+…domain…)` matches only
+when no domain qualifier surrounds it. `filters` lookbehind gained the
+same domain list (was report/table/dashboard only — "validation
+filters" was a residual FP). `pricing?` fixed to `pric(?:e|ing)s?`
+(was matching the non-word "pricin", missing "price"/"prices").
+Domain list mirrors ES (validation, business, quality, stock,
+inventory, price(s)/pricing, products, discounts, reorders, sales,
 purchases, returns, promotions, margins, replenishment). Compliance/
-audit stays excluded → fail-closed, matching ES's auditoría decision.
-12/12 manual cases + 3 golden counter-cases.
+audit are sensitive modifiers, not domains → fail-closed, matching
+ES's auditoría decision. 31/31 manual matrix, 13 unit cases,
+4 golden counter-cases.
 
 ### TASK 48: Guard 'reglas' domain lookahead (deferred-gap fix)
 
