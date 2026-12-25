@@ -467,6 +467,18 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 42: LLM scaling notes (FASE 5 — docs)
+
+README documents the scaling path (no code change needed now):
+- Today: single local Ollama (qwen2.5:3b) serializes generations — fine
+  for PoC volume; concurrent prompts queue on the process.
+- Next: `OLLAMA_NUM_PARALLEL` env on the Ollama side increases
+  concurrent generation slots (VRAM-bound on 3B ~2-4 slots).
+- Later: dedicated GPU node — point `OLLAMA_URL` at it; nothing else
+  changes (the app already treats Ollama as a remote HTTP service).
+- Cloud side scales by replacing Devin CLI with a direct API in
+  `cloud-llm.js` — single-file migration, already documented.
+
 ### TASK 41: Observability (FASE 5)
 
 `server/routes/health.js` (public, no auth — infra endpoints):

@@ -132,6 +132,13 @@ Ported from mercado-raiz's production stack:
 Logs are structured JSON (pino) — `LOG_LEVEL` env controls verbosity
 (default `info`).
 
+**LLM scaling**: today Ollama serializes generations (fine for PoC
+volume). To scale: `OLLAMA_NUM_PARALLEL` on the Ollama host adds
+concurrent slots (VRAM-bound, ~2-4 for a 3B model); for a dedicated GPU
+node just repoint `OLLAMA_URL` — the app already treats Ollama as a
+remote HTTP service. Cloud scaling is the `cloud-llm.js` single-file
+migration documented above.
+
 ## Try it
 
 Login as `carlos.martinez@mercadorai.com` / `demo-gerente-2026`, select
