@@ -5,6 +5,15 @@ BridgeGuard is a secure gateway between users and external LLMs: a local model
 classifies each prompt on the original text, sensitive data is obfuscated before
 anything can leave to the cloud, and responses are re-identified before display.
 
+![BridgeGuard UI — AMARILLO flow with obfuscated payload](docs/screenshot-app.png)
+
+## Flow and agent decisions
+
+From the user's prompt to the final response — guard verdicts, classification,
+residual evaluation and routing (editable source: `docs/bridgeguard-flow.excalidraw`):
+
+![Pipeline flow](docs/flow.svg)
+
 ## How it works
 
 ```
