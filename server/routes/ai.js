@@ -5,6 +5,7 @@ import { callCloudLLM } from '../services/cloud-llm.js';
 import { offuscator } from '../utils/offuscator/engine.js';
 import { evaluarResiduo } from '../services/residual.js';
 import { detectThreat, sanitizePrompt } from '../utils/guard.js';
+import { stripMarkdown } from '../utils/text.js';
 import { poolProductos, poolLog } from '../config/db.js';
 import { encryptField, decryptField } from '../utils/audit-crypto.js';
 import { planContext } from '../services/context-planner.js';
@@ -223,7 +224,7 @@ router.post('/analizar', async (req, res) => {
     // AMARILLO), posture surviving the mask is unmaskable -> ROJO.
     const residuo = evaluarResiduo({ color, offuscatedText, stats, lang });
     const colorFinal = residuo.color;
-    const motivoFinal = residuo.motivoExtra ? `${motivo} (${residuo.motivoExtra})` : motivo;
+    const motivoFinal = stripMarkdown(residuo.motivoExtra ? `${motivo} (${residuo.motivoExtra})` : motivo);
     const localOnly = !!offlineMode || colorFinal === 'ROJO';
     const ruta = localOnly ? 'LOCAL' : 'NUBE';
     emit('decision', { color: colorFinal, ruta });
@@ -260,6 +261,9 @@ router.post('/analizar', async (req, res) => {
       }
       response = offuscator.reidentify(out.response, map);
     }
+    // The UI renders plain text — strip markdown deterministically
+    // (models emit **/##/\ escapes despite plain-text instructions).
+    response = stripMarkdown(response);
 
     const tiempoMs = Date.now() - started;
     try {

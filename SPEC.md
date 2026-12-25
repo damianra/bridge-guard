@@ -467,6 +467,14 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 55: Plain-text sanitization of LLM output
+
+The UI renders `whitespace-pre-wrap` — markdown emitted by the models
+(`**bold**`, `##`, `\.` escapes) showed as literal noise.
+`server/utils/text.js stripMarkdown` removes it deterministically in
+`routes/ai.js` for both routes (after reidentify on cloud); INSTRUCTIONS
+in `local-responder.js` also forbid markdown explicitly.
+
 ### TASK 54: Deterministic replenishment metrics + bilingual planner
 
 User insight: asking a 3B model to *calculate* produces template-recital
