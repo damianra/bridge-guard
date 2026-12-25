@@ -467,6 +467,23 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 58: Multiplicative scaling of amounts (K-mask)
+
+MONTO/MARGEN placeholders made cloud-side numeric reasoning impossible
+(`[MONTO_A]` vs `[MONTO_B]` is incomparable — the cloud could narrate
+structure but never calculate). Replaced for the NUBE route: every
+`$`/USD amount and `%` is scaled by a random per-request factor
+K ∈ [0.6, 1.4) — values look real but are wrong in absolute terms,
+while all relations survive (ordering, comparisons; margins are
+scale-invariant). The response is un-scaled by `1/K` before reidentify,
+restoring real values for anything linearly derived. `opts.scale` on
+`offuscate()` is opt-in — `eval.js` and other callers keep the
+placeholder contract. `parseAmount` handles es-AR/US formats.
+DNI's bare-dotted alternative got lookarounds so it can't eat scaled
+amounts like "$14.567.890". Simulated cloud echoes values read off the
+payload (what a real cloud would see), not the reidentify map.
+`stats.byType` still counts scaled amounts as protected.
+
 ### TASK 57: Catalog-wide pricing comparison vs competition
 
 Portfolio pricing questions ("de nuestros artículos vs la competencia,

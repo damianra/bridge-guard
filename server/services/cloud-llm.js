@@ -113,10 +113,13 @@ const SIMULATED = {
 async function callSimulated(offuscatedText, map, lang = 'en') {
   await sleep(800);
   const S = SIMULATED[lang] ?? SIMULATED.en;
-  const monto = pick(map, 'MONTO');
-  const margen = pick(map, 'MARGEN');
-  const sku = pick(map, 'SKU_MR');
-  const proveedor = pick(map, 'PROVEEDOR');
+  // T58: scaled amounts are not in `map` (they're real-looking values in
+  // the text) — a real cloud would echo what it sees, so we read them
+  // off the payload. Placeholder map entries still win when present.
+  const monto = pick(map, 'MONTO') ?? offuscatedText.match(/\$\s?\d[\d.,]*/)?.[0];
+  const margen = pick(map, 'MARGEN') ?? offuscatedText.match(/\d{1,3}(?:[.,]\d{1,2})?\s?%/)?.[0];
+  const sku = pick(map, 'SKU_MR') ?? offuscatedText.match(/\[SKU_MR_[A-F0-9]{6}\]/)?.[0];
+  const proveedor = pick(map, 'PROVEEDOR') ?? offuscatedText.match(/\[PROVEEDOR_[A-F0-9]{6}\]/)?.[0];
 
   let response;
   let urlProtocolo = '';

@@ -211,12 +211,17 @@ router.post('/analizar', async (req, res) => {
     if (productoSeleccionado?.proveedor_nombre) sessionData.proveedor = productoSeleccionado.proveedor_nombre;
     // Stats are computed on every route so "datos protegidos" is always shown;
     // the obfuscated text itself is only used (and persisted) on the NUBE route.
+    // T58: amounts/percents are scaled by a per-request factor K instead of
+    // placeholdered — the cloud keeps full numeric reasoning while absolute
+    // values stay hidden; the response is un-scaled by 1/K.
+    const scaleK = 0.6 + Math.random() * 0.8;
     const textoParaNube = analisis.texto
       ? `${promptLimpio}\n\n${analisis.texto}`
       : promptLimpio;
     const { offuscatedText, map, stats } = offuscator.offuscate(
       textoParaNube,
       sessionData,
+      { scale: scaleK },
     );
 
     // Residual evaluation (T52): decide on what the cloud would ACTUALLY
@@ -259,7 +264,12 @@ router.post('/analizar', async (req, res) => {
       if (scan.posibleFuga) {
         log.warn({ module: 'ai', coincidencias: scan.coincidencias.length }, 'posible fuga en respuesta nube');
       }
-      response = offuscator.reidentify(out.response, map);
+      // T58: un-scale the numbers the cloud echoed before reidentifying
+      // the remaining placeholders.
+      response = offuscator.reidentify(
+        offuscator.rescaleAmounts(out.response, 1 / scaleK),
+        map,
+      );
     }
     // The UI renders plain text — strip markdown deterministically
     // (models emit **/##/\ escapes despite plain-text instructions).
