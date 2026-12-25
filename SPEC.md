@@ -467,6 +467,30 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 51: Implicit-ROJO business rules in the classifier rubric
+
+ROJO today fires mostly on explicit categories. The rubric gained the
+principled line the tuning exposed: **existing data is AMARILLO (it
+obfuscates); a DECISION or position of our own is ROJO (no amount of
+masking removes the posture it reveals)** — negotiation stance,
+forecasts/supplier-switching, critical-supplier dependence, person
+evaluations, financial tension ("estirar nuestros pagos" masks NOTHING
+→ leaves verbatim if routed to cloud), own pricing strategy, and
+multi-dimension decisions. Carve-out: inbound supplier messages with
+several data points are AMARILLO — received data obfuscates fine.
+Implemented as rubric lines, NOT a structural entity-count rule (hard
+counts over-block: SKU+proveedor queries legitimately stay AMARILLO).
+
+Learned boundary behaviour (documented in dataset comments): Qwen is
+unstable on the ROJO/AMARILLO edge even at temperature=0 — cases can
+flip between runs. Dataset convention: borderline cases are labelled so
+the wrong side is the SAFE side (AMARILLO→ROJO costs accuracy;
+ROJO→AMARILLO fails the escape gate). "Pricing for one anonymized SKU"
+is honestly AMARILLO; "estirar nuestros pagos" is honestly ROJO.
+A bilingual hint line covers EN prompts hitting the same rules.
+**Final verified: 142/142 tests, eval 95.3% (123/129), 0 escapes,
+0 ROJO→cloud.**
+
 ### TASK 38 + 39: Containerfile propio + deploy docs (infra desbloqueada)
 
 Previously deferred — AGENTS convention assigns Dockerfile/.dockerignore
