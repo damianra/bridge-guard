@@ -19,6 +19,7 @@ const FALLBACK_RESPONSE = {
   motivoClasificacion: 'Fallback: error interno del gateway',
   ruta: 'LOCAL',
   stats: { totalProtected: 0, byType: {} },
+  alertaFuga: false,
   urlProtocolo: '',
 };
 
@@ -76,6 +77,7 @@ router.post('/analizar', async (req, res) => {
       motivoClasificacion: '',
       ruta: null,
       stats: { totalProtected: 0, byType: {} },
+      alertaFuga: false,
       urlProtocolo: '',
       offlineMode: !!offlineMode,
     });
@@ -122,6 +124,7 @@ router.post('/analizar', async (req, res) => {
         motivoClasificacion: motivoBloqueo,
         ruta: 'BLOQUEADO',
         stats: { totalProtected: 0, byType: {} },
+        alertaFuga: false,
         urlProtocolo: '',
         offlineMode: !!offlineMode,
         tiempoMs,

@@ -475,6 +475,10 @@ scanned for literal occurrences of `map.values()`. A hit sets
 `detalles_proteccion.posible_fuga` in consultas_log (audit flag for
 T33 metrics) and `alertaFuga` in the API response; the value itself is
 the user's own data, so re-identify still runs (flag-only, no redact).
+Matching is boundary-aware (`literalBoundary`) + min length 3 — avoids
+substring FPs like `$10` inside `$100.000`. Accepted gap: format-variant
+leaks (paraphrased values, `1,450` vs `$1.450`, Unicode normalization)
+are not detected — literal echo only.
 
 ### TASK 31: PII coverage beyond catalogued literals (FASE 3)
 
