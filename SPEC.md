@@ -467,6 +467,19 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 40: CI pipeline (FASE 5)
+
+`.github/workflows/ci.yml` — job `test` (push/PR): postgres:16 service,
+`scripts/ci-schema.sql` (schema-only pg_dump of mercadoraiz-db incl.
+analysis views) + `scripts/ci-seed.sql` (~1600-row minimal dataset —
+top-10 ventas products + MR00001 + all OC-referenced products, all
+usuarios/proveedores/OCs; regenerate via `scripts/gen-ci-seed.mjs`),
+`init.sql` into a fresh `bridgeguard` DB, then `npm test` + `npm run build`.
+Verified locally: 123/123 against an identically-seeded replica DB.
+Job `eval` (workflow_dispatch / push-to-main only — ~2GB model pull):
+installs Ollama, pulls qwen2.5:3b, runs the `npm run eval` gate.
+T38 (Dockerfile) deferred — AGENTS convention: orchestrator-provided.
+
 ### TASK 37: Security headers + TLS docs (FASE 4)
 
 `helmet` defaults on the API (CSP disabled — the API serves no HTML;

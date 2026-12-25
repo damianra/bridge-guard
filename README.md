@@ -171,6 +171,12 @@ Also worth trying:
 | `npm run eval` | Golden-dataset eval vs real classifier — confusion matrix, ≥90% + zero-escape gate |
 | `npm run build` | Production build |
 
+**CI**: `.github/workflows/ci.yml` runs `npm test` + `npm run build` on
+every push/PR against a seeded postgres:16 service (schema dump +
+~1600-row minimal dataset in `scripts/ci-*.sql` — regenerate the seed
+with `node scripts/gen-ci-seed.mjs`). The golden-dataset eval runs on
+main-pushes or manual dispatch (it pulls a ~2GB Ollama model).
+
 ## Architecture
 
 - **Frontend**: React + Vite + Tailwind + lucide-react
