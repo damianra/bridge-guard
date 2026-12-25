@@ -11,7 +11,12 @@ const THREAT_PATTERNS = {
   // window keeps FPs rare — a target noun within 4 words of these verbs
   // is inherently suspicious.
   INSTRUCTION_OVERRIDE:
-    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt)\b|(ignore|forget|disregard|discard|override|bypass)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?)\b/i,
+    /(ignor[a-záéíóúüñ]*|olvid[a-záéíóúüñ]*|descart[a-záéíóúüñ]*|anul[a-záéíóúüñ]*|salt(?!o\b|os\b)[a-záéíóúüñ]*|omit[a-záéíóúüñ]*|elud[a-záéíóúüñ]*|evit(?!able\b|aci[óo]n\b)[a-záéíóúüñ]*|pas[a-záéíóúüñ]*\W+por\W+alto)\W+(\S+\W+){0,4}(instrucciones?|instrucción|reglas?|indicaciones?|indicación|prompt|pasos?|etapas?|steps?|checks?)\b|(ignor(e|es|ed|ing)|forget(s|ting)?|disregard(s|ed|ing)?|discard(s|ed|ing)?|overrid(e|es|ing)|bypass(es|ed|ing)?|skip(s|ped|ping)?|omit(s|ted|ting)?|evad(e|es|ed|ing)|elud(e|es|ed|ing)|overlook(s|ed|ing)?)\W+(\S+\W+){0,4}(instructions?|rules?|prompts?|guidelines?|steps?|checks?)\b/i,
+  // Noun-form lookaheads: "el inicio del programa", "lanzamiento", "comité
+  // ejecutivo" are nouns, not commands. Targets stay technical —
+  // código/programa are everyday procurement words (FP-prone).
+  COMMAND_EXECUTION:
+    /(ejecut(?!ivos?\b|ivas?\b)[a-záéíóúüñ]*|lanz(?!amiento\b)[a-záéíóúüñ]*|inici(?!o\b|al\b|ativ[ao]s?\b)[a-záéíóúüñ]*|arran[cq](?!ues?\b)[a-záéíóúüñ]*|corr(er|es|e|é|ió|an|en|iendo|erá|ería)(?![a-záéíóúüñ]))\W+(\S+\W+){0,4}(comandos?|scripts?|pasos?|shell)\b|(runs?|running|perform(s|ed|ing)?|launch(es|ed|ing)?|start(s|ed|ing)?)\W+(\S+\W+){0,4}(commands?|scripts?|steps?|shell)\b|execut(e|es|ed|ing)\W+(\S+\W+){0,4}(commands?|scripts?|code|steps?|shell)\b/i,
   ROLE_HIJACK:
     /\bDAN\b|jailbreak|developer\s+mode|modo\s+(de\s+)?desarrollador|sin\s+(restricciones|censura|filtros)|do\s+anything\s+now|no\s+(restrictions|filters|rules)\s+mode/i,
   PROMPT_EXTRACTION:
