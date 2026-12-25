@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Send, ShieldCheck, ExternalLink, History, WifiOff, PackageSearch } from 'lucide-react';
-import { fetchProductos, analizarPrompt, fetchHistorial } from '../lib/api.js';
+import { fetchProductos, analizarPromptStream, fetchHistorial } from '../lib/api.js';
 import SemaforoIndicator from './SemaforoIndicator.jsx';
 
 export default function Analyzer() {
@@ -14,7 +14,17 @@ export default function Analyzer() {
   const [historial, setHistorial] = useState([]);
   const [filtroHistorial, setFiltroHistorial] = useState('');
   const [hayMas, setHayMas] = useState(false);
+  const [etapa, setEtapa] = useState('');
   const PAGE = 20;
+
+  const ETAPA_LABEL = {
+    analizando: 'Analizando el prompt…',
+    decision: 'Clasificación decidida',
+    contexto: 'Consultando datos internos…',
+    protegiendo: 'Ofuscando datos sensibles…',
+    enviando_nube: 'Consultando la nube (datos ofuscados)…',
+    respondiendo_local: 'Respondiendo localmente…',
+  };
 
   const cargarHistorial = async (offset = 0, append = false, filtro = filtroHistorial) => {
     const d = await fetchHistorial(PAGE, offset, filtro);
@@ -34,9 +44,17 @@ export default function Analyzer() {
 
   const enviar = async () => {
     setCargando(true);
-    const res = await analizarPrompt(prompt, productoSel, offlineMode);
+    setEtapa('Enviando…');
+    const res = await analizarPromptStream(prompt, productoSel, offlineMode, (e) => {
+      setEtapa(
+        e.stage === 'decision'
+          ? `Clasificación: ${e.color} → ${e.ruta === 'NUBE' ? 'nube' : 'local'}`
+          : (ETAPA_LABEL[e.stage] ?? e.stage),
+      );
+    });
     setResultado(res);
     setCargando(false);
+    setEtapa('');
     cargarHistorial();
   };
 
@@ -101,6 +119,12 @@ export default function Analyzer() {
               {cargando ? 'Analizando…' : 'Enviar al Asistente'}
             </button>
           </div>
+          {cargando && etapa && (
+            <p className="text-xs text-emerald-700 flex items-center gap-2 animate-pulse">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
+              {etapa}
+            </p>
+          )}
         </div>
 
         {resultado && (

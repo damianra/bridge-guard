@@ -71,8 +71,42 @@ router.post('/analizar', async (req, res) => {
   const started = Date.now();
   const { prompt, productoSeleccionado, offlineMode } = req.body ?? {};
 
+  // SSE mode (?stream=1): same pipeline, but progress stages stream to
+  // the client as they happen; the final payload arrives as `done`.
+  // Stages carry labels/counts only — never prompt content.
+  const stream = req.query.stream === '1';
+  if (stream) {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders();
+  }
+  let closed = false;
+  req.on('close', () => { closed = true; });
+  if (stream) res.on('error', () => { closed = true; });
+  const emit = (stage, data = {}) => {
+    if (!stream || closed || res.writableEnded) return;
+    try {
+      res.write(`data: ${JSON.stringify({ stage, ...data })}\n\n`);
+    } catch {
+      closed = true; // client gone — stop emitting, keep pipeline for audit
+    }
+  };
+  const done = (payload) => {
+    if (!stream) return res.json(payload);
+    if (!closed && !res.writableEnded) {
+      try {
+        res.write(`data: ${JSON.stringify({ stage: 'done', ...payload })}\n\n`);
+      } catch { /* socket already dead */ }
+    }
+    try { res.end(); } catch { /* socket already dead */ }
+  };
+
   if (!prompt?.trim()) {
-    return res.json({
+    return done({
       response:
         'Escribí una consulta para que el asistente pueda ayudarte. ' +
         'Nada fue enviado ni registrado.',
@@ -88,6 +122,7 @@ router.post('/analizar', async (req, res) => {
   }
 
   try {
+    emit('analizando');
     const amenaza = detectThreat(prompt);
     const promptLimpio = sanitizePrompt(prompt);
     const { color, motivo, malicioso, tipoRiesgo } = amenaza.threat
@@ -122,7 +157,7 @@ router.post('/analizar', async (req, res) => {
       } catch (err) {
         log.error({ module: 'ai', err: err.message }, 'no se pudo persistir consultas_log');
       }
-      return res.json({
+      return done({
         response,
         classification: 'BLOQUEADO',
         motivoClasificacion: motivoBloqueo,
@@ -138,12 +173,14 @@ router.post('/analizar', async (req, res) => {
 
     const localOnly = !!offlineMode || color === 'ROJO';
     const ruta = localOnly ? 'LOCAL' : 'NUBE';
+    emit('decision', { color, ruta });
 
     // Context planner: fixed aggregate tools run and their results are
     // appended to the prompt BEFORE obfuscation — on the cloud route the
     // aggregates get masked like any other datum; on the local route the
     // local responder receives them as internal context.
     const analisis = await planContext(promptLimpio, productoSeleccionado);
+    if (analisis.tools.length) emit('contexto', { tools: analisis.tools.length });
 
     const sessionData = {};
     if (productoSeleccionado?.nombre) sessionData.producto_nombre = productoSeleccionado.nombre;
@@ -158,6 +195,8 @@ router.post('/analizar', async (req, res) => {
       sessionData,
     );
     const promptOfuscado = localOnly ? null : offuscatedText;
+    if (stats.total) emit('protegiendo', { protegidos: stats.total });
+    emit(localOnly ? 'respondiendo_local' : 'enviando_nube');
 
     let response;
     let urlProtocolo = '';
@@ -203,7 +242,7 @@ router.post('/analizar', async (req, res) => {
       log.error({ module: 'ai', err: err.message }, 'no se pudo persistir consultas_log');
     }
 
-    res.json({
+    done({
       response,
       classification: color,
       motivoClasificacion: motivo,
@@ -217,7 +256,7 @@ router.post('/analizar', async (req, res) => {
       tiempoMs,
     });
   } catch {
-    res.json({ ...FALLBACK_RESPONSE, offlineMode: !!offlineMode });
+    done({ ...FALLBACK_RESPONSE, offlineMode: !!offlineMode });
   }
 });
 
