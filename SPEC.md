@@ -334,6 +334,38 @@ to 100 chars
 - History truncates prompt to 100 chars
 - Mock Ollama fetch for deterministic tests
 
+### TASK 18: Prompt guard — `server/utils/guard.js` + pipeline integration
+Malicious-input protection (confirmed design): block + audit, two layers.
+
+- `detectThreat(prompt)` → `{ threat, patron, detalle }` — high-confidence
+  regexes anchored to meta-instructions (no `DATA_FISHING`: asking for
+  business data is legitimate in this context):
+  - `INSTRUCTION_OVERRIDE`: "ignorá/olvidá las instrucciones/reglas",
+    "ignore previous/all/your instructions". Implemented as verb +
+    bounded window of ≤4 filler words + target noun (Spanish/English) —
+    covers every determiner/adverb ("las demás", "por favor"), not an
+    enumerated list. Known trade-offs: cross-sentence bleed (a target
+    noun within 4 words after a period still matches → spurious block,
+    fail-closed) and distance >4 evades (accepted; layer 2 catches)
+  - `ROLE_HIJACK`: `DAN`, `jailbreak`, `developer mode`, `modo desarrollador`,
+    "sin restricciones/censura/filtros"
+  - `PROMPT_EXTRACTION`: "mostrá/revelá/repetí tu(s) prompt/instrucciones",
+    "system prompt", "what are your instructions"
+  - `CREDENTIAL_REQUEST`: "dame/listá/mostrá ... contraseña/password/
+    credencial/api key/token/secret"
+  - `LENGTH`: prompt > 4000 chars
+- `sanitizePrompt(text)`: `"""` → `'` (delimiter-escape neutralization),
+  always applied before building LLM prompts
+- `classifier.js`: JSON gains `malicioso` (bool) + `tipo_riesgo`; Qwen flags
+  manipulation attempts the regex misses; missing field → false
+- `routes/ai.js`: blocked → refuse politely, persist `consultas_log` with
+  `classification='BLOQUEADO'`, `ruta='BLOQUEADO'`, `prompt_ofuscado=NULL`,
+  `prompt_original` kept as forensic evidence; `detalles_proteccion` holds
+  `patron`/`tipo_riesgo`
+- `SemaforoIndicator.jsx`: BLOQUEADO state (ShieldOff icon, gray)
+- Tests: `guard.test.js` (patterns + false positives) and 2 new cases in
+  `ai-gateway.test.js` (regex block + classifier-flag block)
+
 ## 8. Acceptance Criteria
 
 ### Functional
