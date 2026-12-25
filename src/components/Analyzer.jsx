@@ -105,6 +105,14 @@ export default function Analyzer() {
               {resultado.response}
             </p>
 
+            {resultado.analisis?.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 text-sky-700 ring-1 ring-sky-200 px-3 py-1 text-xs font-semibold">
+                  Contexto interno: {resultado.analisis.join(' + ')}
+                </span>
+              </div>
+            )}
+
             {resultado.stats?.totalProtected > 0 && (
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 px-3 py-1 text-xs font-semibold">

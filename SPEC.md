@@ -447,6 +447,38 @@ mitigates targeted brute force, but distributed password-spraying
 remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
 origin (default `http://localhost:5173`).
 
+### TASK 26: Context planner — `server/services/context-planner.js` (FASE 1)
+
+Heuristic planner that picks ≤2 analysis tools per prompt and injects
+their aggregates into the pipeline:
+
+- SKU detection (`MR#####` in prompt wins over the selected product),
+  supplier-literal match via the obfuscator's dynamic data, keyword
+  rules (ventas/proveedor/stock/órdenes/competencia)
+- Per-tool formatters render aggregates as compact text; amounts always
+  `$1.485,84` and percents `92%` so the obfuscator's MONTO/MARGEN
+  patterns mask them on the cloud route
+- Cloud route: `DATOS INTERNOS` block is appended to the prompt BEFORE
+  obfuscation (aggregates get masked like user data). Local route: the
+  block joins `respondLocally`'s context (`contexto.analisis`)
+- Product names pass unmasked — shelf-visible data, not confidential;
+  the confidential fields are cost/margin/supplier
+- Response gains `analisis: [tool names]`; UI shows a sky badge
+  "Contexto interno: …"
+- Tests: tool selection per intent, 2-tool cap, masking of aggregates,
+  SKU precedence, no-signal → no tools
+
+**Accepted gaps (review rounds 1-2):** plain numbers in aggregates (unidades
+vendidas, niveles de stock, cantidades de OC, lead times) leave to the
+cloud unmasked — they carry no MONTO/MARGEN marker. Volumes are
+business-sensitive; masking them would gut the aggregates' usefulness.
+Re-evaluate with a numeric-context pattern in FASE 3 if the threat
+model requires it. Also (pre-existing, engine): dynamic literals
+match case-sensitively — "distribuidora nacional sa" typed lowercase
+in a prompt leaves unmasked. Candidate fix: `giu` flags on
+`literalBoundary`; deferred to FASE 3 obfuscation hardening (T30/T31)
+since it touches the engine's tested behavior.
+
 ### TASK 25: Analysis tools layer — `server/services/analysis.js` (FASE 1)
 
 Semantic layer between the LLMs and the DB: fixed parameterized

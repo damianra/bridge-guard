@@ -5,6 +5,7 @@ import { callCloudLLM } from '../services/cloud-llm.js';
 import { offuscator } from '../utils/offuscator/engine.js';
 import { detectThreat, sanitizePrompt } from '../utils/guard.js';
 import { poolProductos, poolLog } from '../config/db.js';
+import { planContext } from '../services/context-planner.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -130,12 +131,24 @@ router.post('/analizar', async (req, res) => {
     const localOnly = !!offlineMode || color === 'ROJO';
     const ruta = localOnly ? 'LOCAL' : 'NUBE';
 
+    // Context planner: fixed aggregate tools run and their results are
+    // appended to the prompt BEFORE obfuscation — on the cloud route the
+    // aggregates get masked like any other datum; on the local route the
+    // local responder receives them as internal context.
+    const analisis = await planContext(promptLimpio, productoSeleccionado);
+
     const sessionData = {};
     if (productoSeleccionado?.nombre) sessionData.producto_nombre = productoSeleccionado.nombre;
     if (productoSeleccionado?.proveedor_nombre) sessionData.proveedor = productoSeleccionado.proveedor_nombre;
     // Stats are computed on every route so "datos protegidos" is always shown;
     // the obfuscated text itself is only used (and persisted) on the NUBE route.
-    const { offuscatedText, map, stats } = offuscator.offuscate(promptLimpio, sessionData);
+    const textoParaNube = analisis.texto
+      ? `${promptLimpio}\n\n${analisis.texto}`
+      : promptLimpio;
+    const { offuscatedText, map, stats } = offuscator.offuscate(
+      localOnly ? promptLimpio : textoParaNube,
+      sessionData,
+    );
     const promptOfuscado = localOnly ? null : offuscatedText;
 
     let response;
@@ -144,7 +157,11 @@ router.post('/analizar', async (req, res) => {
       const alternativas = productoSeleccionado?.sku
         ? await fetchAlternativas(productoSeleccionado.sku)
         : [];
-      response = await respondLocally(promptLimpio, { producto: productoSeleccionado, alternativas });
+      response = await respondLocally(promptLimpio, {
+        producto: productoSeleccionado,
+        alternativas,
+        analisis: analisis.texto,
+      });
     } else {
       const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado });
       urlProtocolo = out.urlProtocolo;
@@ -179,6 +196,7 @@ router.post('/analizar', async (req, res) => {
       stats: { totalProtected: stats.total, byType: stats.byType },
       urlProtocolo,
       offlineMode: !!offlineMode,
+      analisis: analisis.tools,
       tiempoMs,
     });
   } catch {
