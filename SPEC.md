@@ -477,10 +477,16 @@ the structured formats; unstructured person names remain a gap):
 
 - New PATTERNS: `CUIT` (`\d{2}-\d{8}-\d` and `CUIT/CUIL:` prefixed,
   bare 11-digit), `DNI` (`DNI:` prefixed or `\d{2}.\d{3}.\d{3}` dotted),
-  `DOMICILIO` (calle/av/avenida/pasaje/boulevard/ruta + number),
-  `CBU` (22-digit).
+  `DOMICILIO` (calle/av/avenida/pasaje/boulevard/ruta + multi-word name
+  + number — name part allows lowercase/digits, e.g. "av corrientes
+  1500", "Av. 9 de Julio 123"), `CBU` (22-digit). `TELEFONO` also covers
+  bare 12-13-digit runs (5491155551234).
 - `loadDynamicData` also loads `usuarios.nombre` (employees) into the
-  USUARIO literal set, split into full name + parts ≥4 chars.
+  USUARIO literal set: full name + capitalized parts ≥4 chars
+  (lowercase parts like "reposición" are domain words — skipped).
+  Each source degrades independently (auth-DB down ≠ suppliers unloaded).
+- Engine order changed: session → patterns → literals (was literals →
+  patterns) — "Martín" in USUARIOS_COMUNES broke "Calle San Martín 1234".
 - Accepted gap: unlisted person names without structured format still
   pass (real NER needs GLiNER/spaCy — out of PoC scope).
 

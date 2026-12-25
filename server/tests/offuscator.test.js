@@ -108,6 +108,27 @@ describe('OffuscatorEngine.offuscate', () => {
     expect(offuscatedText).not.toContain('Martín');
   });
 
+  it('ofusca domicilios en minúscula y con dígitos en el nombre', () => {
+    // Reviewer fix: 'av corrientes 1500' lowercase leaked before.
+    for (const dir of ['av corrientes 1500', 'calle san martín 1234', 'Avenida 9 de Julio 123']) {
+      const { offuscatedText } = engine.offuscate(`el punto es ${dir}`);
+      expect(offuscatedText).toContain('[DOMICILIO_');
+      expect(offuscatedText).not.toContain(dir);
+    }
+  });
+
+  it('MONTO gana sobre DNI con formato punteado', () => {
+    const { offuscatedText, stats } = engine.offuscate('factura por $30.123.456');
+    expect(offuscatedText).toContain('[MONTO_');
+    expect(stats.byType.DNI ?? 0).toBe(0);
+  });
+
+  it('ofusca teléfonos bare de 12-13 dígitos', () => {
+    const { offuscatedText } = engine.offuscate('whatsapp 5491155551234');
+    expect(offuscatedText).toContain('[TELEFONO_');
+    expect(offuscatedText).not.toContain('5491155551234');
+  });
+
   it('no ofusca avenida sin numeración ni texto común', () => {
     const { offuscatedText, stats } = engine.offuscate(
       'la avenida corrientes tiene mucho tráfico',
