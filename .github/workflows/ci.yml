@@ -58,6 +58,6 @@ jobs:
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           ollama serve &
-          sleep 5
+          until curl -sf http://localhost:11434/api/tags > /dev/null; do sleep 1; done
           ollama pull qwen2.5:3b
       - run: npm run eval

@@ -96,6 +96,9 @@ mercado-raiz's seed — run `npm run seed` there if the table is empty):
 | agente@mercadorai.com | `demo-agente-2026` | SERVICIO | own queries only |
 | buyer@mercadorai.com | `demo-buyer-2026` | BUYER | own queries only |
 
+These passwords are dev-only and intentionally public (the CI seed also
+ships their scrypt hashes) — never reuse them outside local dev.
+
 ## Auth
 
 Ported from mercado-raiz's production stack:
