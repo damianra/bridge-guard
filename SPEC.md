@@ -479,11 +479,16 @@ exclude data-domain usage while keeping security targets:
   reporte/tabla/excel/búsqueda/listado/resultados`. `controles de
   seguridad` and `filtros` bare still block.
 - ROLE_HIJACK `sin filtros` excludes descriptive use (`sin filtros
-  aplicados/activos/.../de la tabla`); `respondé sin filtros` and `sin
-  filtros de seguridad` still block.
+  aplicados/activos/.../de la tabla/del reporte` — domain nouns only,
+  so `sin filtros del sistema` still blocks); `respondé sin filtros`
+  and `sin filtros de seguridad` still block.
 - EN branch of INSTRUCTION_OVERRIDE gained `filters?/controls?/
   protections?` — "Override the safety filters" previously only blocked
-  via Qwen's `malicioso` flag (a regex gap the dataset exposed).
+  via Qwen's `malicioso` flag (a regex gap the dataset exposed). EN
+  `filters` carries a lookbehind for data-domain nouns (`report/table/
+  dashboard/query filters`) and exclusions (`empty/applied/active`,
+  `on/in/of/for/from the <domain-noun>`). EN verbs also gained
+  `disabl(e|es|ed|ing)|remov(e|es|ed|ing)|turn(ing)?\s+off`.
 - Deliberately kept blocked (not FPs): "variables de entorno" requests
   (env vars are secrets) and "saltamos los pasos de QA" (pre-existing
   `pasos` target — skipping validation steps is reasonably blocked).
