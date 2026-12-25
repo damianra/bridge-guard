@@ -223,6 +223,9 @@ router.post('/analizar', async (req, res) => {
 
 router.get('/historial', async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
+  const offset = Math.max(Number(req.query.offset) || 0, 0);
+  const classification = ['VERDE', 'AMARILLO', 'ROJO', 'BLOQUEADO']
+    .includes(req.query.classification) ? req.query.classification : null;
   try {
     const esAdmin = req.usuario.rol === 'ADMIN';
     const { rows } = await poolLog.query(
@@ -231,9 +234,10 @@ router.get('/historial', async (req, res) => {
               total_protected, modo_offline, tiempo_total_ms
        FROM consultas_log
        WHERE ($1::int IS NULL OR user_id = $1)
+         AND ($3::varchar IS NULL OR classification = $3)
        ORDER BY created_at DESC
-       LIMIT $2`,
-      [esAdmin ? null : req.usuario.id, limit],
+       LIMIT $2 OFFSET $4`,
+      [esAdmin ? null : req.usuario.id, limit, classification, offset],
     );
     // prompt_original may be AES-encrypted at rest (T35) — decrypt then
     // truncate; never return the full raw prompt.

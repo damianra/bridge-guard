@@ -28,6 +28,8 @@ export function analizarPrompt(prompt, productoSeleccionado, offlineMode) {
   }));
 }
 
-export function fetchHistorial(limit = 20) {
-  return request(`/api/ai/historial?limit=${limit}`).catch(() => ({ historial: [], fallback: true }));
+export function fetchHistorial(limit = 20, offset = 0, classification = '') {
+  const cls = classification ? `&classification=${classification}` : '';
+  return request(`/api/ai/historial?limit=${limit}&offset=${offset}${cls}`)
+    .catch(() => ({ historial: [], fallback: true }));
 }

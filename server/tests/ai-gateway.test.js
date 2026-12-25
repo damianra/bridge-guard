@@ -163,6 +163,20 @@ describe('GET /api/ai/historial', () => {
     }
     expect(res.historial[0].ruta).toBe('LOCAL'); // most recent first
   });
+
+  it('soporta classification filter y offset (T44)', async () => {
+    const auth = { headers: { Authorization: `Bearer ${token}` } };
+    const solo = await realFetch(`${base}/api/ai/historial?classification=AMARILLO`, auth).then((r) => r.json());
+    for (const h of solo.historial) expect(h.classification).toBe('AMARILLO');
+
+    // Invalid classification is ignored, not an error.
+    const basura = await realFetch(`${base}/api/ai/historial?classification=BASURA`, auth).then((r) => r.json());
+    expect(basura.historial.length).toBeGreaterThan(0);
+
+    const page1 = await realFetch(`${base}/api/ai/historial?limit=1&offset=0`, auth).then((r) => r.json());
+    const page2 = await realFetch(`${base}/api/ai/historial?limit=1&offset=1`, auth).then((r) => r.json());
+    expect(page1.historial[0].id).not.toBe(page2.historial[0]?.id ?? -1);
+  });
 });
 
 describe('GET /api/metrics (T33)', () => {
