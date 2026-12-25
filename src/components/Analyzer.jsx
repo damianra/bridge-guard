@@ -192,7 +192,9 @@ export default function Analyzer() {
         </div>
         {historial.length === 0 ? (
           <p className="text-xs text-stone-400">
-            Todavía no hay consultas registradas.
+            {filtroHistorial
+              ? 'Sin resultados para este filtro.'
+              : 'Todavía no hay consultas registradas.'}
           </p>
         ) : (
           <ul className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
