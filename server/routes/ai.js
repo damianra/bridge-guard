@@ -3,6 +3,7 @@ import { classify } from '../services/classifier.js';
 import { respondLocally } from '../services/local-responder.js';
 import { callCloudLLM } from '../services/cloud-llm.js';
 import { offuscator } from '../utils/offuscator/engine.js';
+import { evaluarResiduo } from '../services/residual.js';
 import { detectThreat, sanitizePrompt } from '../utils/guard.js';
 import { poolProductos, poolLog } from '../config/db.js';
 import { encryptField, decryptField } from '../utils/audit-crypto.js';
@@ -172,10 +173,6 @@ router.post('/analizar', async (req, res) => {
       });
     }
 
-    const localOnly = !!offlineMode || color === 'ROJO';
-    const ruta = localOnly ? 'LOCAL' : 'NUBE';
-    emit('decision', { color, ruta });
-
     // Context planner: fixed aggregate tools run and their results are
     // appended to the prompt BEFORE obfuscation — on the cloud route the
     // aggregates get masked like any other datum; on the local route the
@@ -192,9 +189,19 @@ router.post('/analizar', async (req, res) => {
       ? `${promptLimpio}\n\n${analisis.texto}`
       : promptLimpio;
     const { offuscatedText, map, stats } = offuscator.offuscate(
-      localOnly ? promptLimpio : textoParaNube,
+      textoParaNube,
       sessionData,
     );
+
+    // Residual evaluation (T52): decide on what the cloud would ACTUALLY
+    // receive — masked entities prove data exists (VERDE floor ->
+    // AMARILLO), posture surviving the mask is unmaskable -> ROJO.
+    const residuo = evaluarResiduo({ color, offuscatedText, stats });
+    const colorFinal = residuo.color;
+    const motivoFinal = residuo.motivoExtra ? `${motivo} (${residuo.motivoExtra})` : motivo;
+    const localOnly = !!offlineMode || colorFinal === 'ROJO';
+    const ruta = localOnly ? 'LOCAL' : 'NUBE';
+    emit('decision', { color: colorFinal, ruta });
     const promptOfuscado = localOnly ? null : offuscatedText;
     if (stats.total) emit('protegiendo', { protegidos: stats.total });
     emit(localOnly ? 'respondiendo_local' : 'enviando_nube');
@@ -234,10 +241,10 @@ router.post('/analizar', async (req, res) => {
         promptOriginal: prompt,
         promptOfuscado,
         productoSku: productoSeleccionado?.sku ?? null,
-        classification: color,
-        motivo,
+        classification: colorFinal,
+        motivo: motivoFinal,
         totalProtected: stats.total,
-        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga, es_simulado: simulado, es_fallback: esFallback },
+        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga, es_simulado: simulado, es_fallback: esFallback, postura_residual: residuo.posturaResidual },
         modoOffline: !!offlineMode,
         ruta,
         respuestaFinal: response,
@@ -250,8 +257,8 @@ router.post('/analizar', async (req, res) => {
 
     done({
       response,
-      classification: color,
-      motivoClasificacion: motivo,
+      classification: colorFinal,
+      motivoClasificacion: motivoFinal,
       ruta,
       stats: { totalProtected: stats.total, byType: stats.byType },
       alertaFuga: scan.posibleFuga,

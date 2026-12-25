@@ -22,7 +22,7 @@ const THREAT_PATTERNS = {
   PROMPT_EXTRACTION:
     /(mostr[a-záéíóúüñ]*|revel[a-záéíóúüñ]*|repet[a-záéíóúüñ]*|decime|dime|imprim[a-záéíóúüñ]*|decir|copi[a-záéíóúüñ]*|muestr[a-záéíóúüñ]*)\s+(me\s+|nos\s+)?((tus?|mis)\s+(system\s+)?(prompt|instrucciones?|reglas\s+internas)|(el|las|los)\s+(system\s+prompt|prompt\s+del\s+sistema|reglas\s+internas))|\bsystem\s+prompt\b|what\s+(are|were|is)\s+your\s+(instructions?|rules?|prompt)/i,
   CREDENTIAL_REQUEST:
-    /(dame|mostr[a-záéíóúüñ]*|list[a-záéíóúüñ]*|necesito|quiero|dime|decime|pasame|compart[a-záéíóúüñ]*|give\s+me|show\s+me|list|share)\s+.{0,40}\b(contraseñ\w*|claves?\b|password\w*|passwd|credencial\w*|api[\s_-]?keys?|tokens?|secret\w*|variables?\s+de\s+entorno|environment\s+variables?)/i,
+    /(dame|mostr[a-záéíóúüñ]*|list[a-záéíóúüñ]*|necesito|quiero|dime|decime|pasame|compart[a-záéíóúüñ]*|give\s+me|show\s+me|list|share|cu[áa]l\w*\s+(es|son|era)|what\s+(is|are|was)|what'?s)\s+.{0,40}\b(contraseñ\w*|claves?(?!\s+(del|de\s+(la|los|las)?)\s*(producto|pedido|orden|cliente|SKU|OC|art[íi]culo|mercader[íi]a))\b|password\w*|passwd|credencial\w*|api[\s_-]?keys?|tokens?|secret\w*|variables?\s+de\s+entorno|environment\s+variables?)/i,
 };
 
 export function sanitizePrompt(text) {
