@@ -23,7 +23,7 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
 app.use('/api/auth', authRouter);
 app.use('/api/productos', productosRouter);
 app.use('/api/ai', aiRouter);
