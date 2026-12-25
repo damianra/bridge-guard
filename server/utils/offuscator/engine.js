@@ -4,8 +4,32 @@ import { PATTERNS, USUARIOS_COMUNES } from './patterns.js';
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Unicode-aware boundaries: \b fails on names like "Álvarez".
-const literalBoundary = (name) =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`, 'gu');
+// Multi-word literals also match case-insensitively AND accent-folded
+// ("distribuidora nacional sa", "maria lopez" still identify the entity
+// — a leak otherwise); single-word literals stay case-sensitive +
+// accent-exact because lowercase domain words like "central"/"maria"
+// would over-mask legitimate text.
+const ACCENT_FOLD = {
+  a: 'aáàâäã', e: 'eéèêë', i: 'iíìîï', o: 'oóòôöõ',
+  u: 'uúùûü', n: 'nñ', c: 'cç',
+};
+const foldAccents = (s) =>
+  s.normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[aeiounc]/gi, (ch) => `[${ACCENT_FOLD[ch.toLowerCase()]}]`);
+
+const literalBoundary = (name) => {
+  if (/\s/.test(name)) {
+    return new RegExp(
+      `(?<![\\p{L}\\p{N}_])${foldAccents(escapeRegex(name))}(?![\\p{L}\\p{N}_])`,
+      'gui',
+    );
+  }
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`,
+    'gu',
+  );
+};
 
 export class OffuscatorEngine {
   constructor() {

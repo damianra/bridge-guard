@@ -25,6 +25,25 @@ describe('OffuscatorEngine.offuscate', () => {
     expect(stats.total).toBeGreaterThanOrEqual(7);
   });
 
+  it('literales multi-palabra enmascaran sin importar case ni acentos', () => {
+    for (const variant of [
+      'frescos del sur sa confirmó',
+      'FRESCOS DEL SUR SA confirmó',
+      'Frescos Del Sur Sa confirmó',
+    ]) {
+      const { offuscatedText } = engine.offuscate(variant);
+      expect(offuscatedText).toMatch(/\[PROVEEDOR_[A-F0-9]{6}\]/);
+    }
+    // accent-folded: "maria gonzalez" still identifies María González.
+    const { offuscatedText } = engine.offuscate('maria gonzalez aprobó la orden');
+    expect(offuscatedText).toMatch(/\[USUARIO_[A-F0-9]{6}\]/);
+  });
+
+  it('literales de una palabra siguen case-sensitive (evita FPs de dominio)', () => {
+    const { offuscatedText } = engine.offuscate('la zona central del depósito');
+    expect(offuscatedText).not.toMatch(/\[(PROVEEDOR|USUARIO)_[A-F0-9]{6}\]/);
+  });
+
   it('ofusca nombres de usuarios (lista común + dinámica)', () => {
     const { offuscatedText } = engine.offuscate(
       'Hola Damian, hablalo con María González',
