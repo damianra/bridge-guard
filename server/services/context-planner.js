@@ -37,10 +37,16 @@ const FORMATTERS = {
       .join('; ')}.`,
   compararProveedores: (r) => {
     if (r.error) return r.error;
+    const lead = (p) => {
+      if (p.lead_dias != null) return `${p.lead_dias}d`;
+      const { tiempo_entrega_min_dias: min, tiempo_entrega_max_dias: max } = p;
+      if (min != null && max != null) return `${min}-${max}d`;
+      return p.tiempo_entrega_dias != null ? `${p.tiempo_entrega_dias}d` : 's/d';
+    };
     const lista = r.proveedores
       .map(
         (p) =>
-          `${p.proveedor}: costo ${money(p.costo_unitario)}, lead ${p.lead_dias}d, ` +
+          `${p.proveedor}: costo ${money(p.costo_unitario)}, lead ${lead(p)}, ` +
           `confiabilidad ${pct(p.confiabilidad_pct)}, envío ${money(p.costo_envio)}, ` +
           `pedido mín. ${money(p.pedido_minimo_monto)}${p.es_principal ? ' (principal)' : ''}`,
       )
@@ -87,6 +93,24 @@ const FORMATTERS = {
       .join(' | ');
     return `Competencia de ${r.producto.sku}: ${lista}.`;
   },
+  // Computed values only — the LLM narrates, never calculates.
+  metricasRecompra: (r) => {
+    if (r.error) return r.error;
+    const p = r.producto;
+    const lista = r.proveedores
+      .map(
+        (m) =>
+          `${m.proveedor}: costo ${money(m.costo_unitario)}, landed ${money(m.landed_unitario)}, ` +
+          `lead ${m.lead_medio_dias != null ? `~${m.lead_medio_dias}d` : 's/d'}, confiabilidad ${pct(m.confiabilidad_pct)}, ` +
+          `EOQ ${m.eoq ?? 's/d'}u, SS ${m.stock_seguridad ?? 's/d'}u, ROP ${m.punto_reposicion ?? 's/d'}u, ` +
+          `pedido mín ${m.unidades_min_pedido ?? 's/d'}u (${money(m.pedido_minimo_monto)}), ` +
+          `margen ${m.margen_actual_pct != null ? `${m.margen_actual_pct}%` : 's/d'}${m.es_principal ? ' (principal)' : ''}`,
+      )
+      .join(' | ');
+    return `Métricas de recompra ${p.sku} (${p.nombre}): stock ${p.stock_actual}/${p.stock_minimo}, ` +
+      `precio venta ${money(p.precio_venta)}, velocidad ${r.velocidad_diaria} u/día ` +
+      `(${r.ventas.unidades} uds/${r.ventas.dias_span}d), cobertura ${r.dias_cobertura ?? 's/d'}d. ${lista}.`;
+  },
 };
 
 // Keyword rules — first matched tools win, capped at MAX_TOOLS.
@@ -108,13 +132,17 @@ function planTools(prompt, productoSku) {
   );
   if (provMatch) add('performanceProveedor', { nombre: provMatch });
 
-  if (/top|ranking|m[áa]s vendid|best.?selling/.test(texto)) add('topProductos', { n: 10 });
-  if (/venta|vendid|demanda/.test(texto) && sku) add('ventasPorProducto', { sku });
-  if (/proveedor|alternativ|costo|compar|cotiz/.test(texto) && sku)
+  if (/top|ranking|m[áa]s vendid|best.?selling/i.test(texto)) add('topProductos', { n: 10 });
+  // Computed-metrics tool goes early so it pairs with ventasPorProducto
+  // within MAX_TOOLS — it already embeds the supplier comparison.
+  if (/recompra|reorden|reabastec|reponer|restock|reorder|replenish/i.test(texto) && sku)
+    add('metricasRecompra', { sku });
+  if (/ventas?\b|vendid|demanda|sales?\b|demand\b/i.test(texto) && sku) add('ventasPorProducto', { sku });
+  if (/proveedor|alternativ|costo|compar|cotiz|supplier|alternat|costs?\b|quote/i.test(texto) && sku)
     add('compararProveedores', { sku });
-  if (/stock|faltante|repositor|reposici[óo]n|quiebre/.test(texto)) add('stockBajo');
-  if (/\b[óo]rden(es)?\b|\bOC-\d|pendiente|aprobaci[óo]n|aprobar/.test(texto)) add('ordenesPendientes');
-  if (/competencia|competidor|cadena/.test(texto) && sku) add('preciosCompetencia', { sku });
+  if (/stock|faltante|repositor|reposici[óo]n|quiebre|shortage|out.of.stock/i.test(texto)) add('stockBajo');
+  if (/\b[óo]rden(es)?\b|\bOC-\d|pendiente|aprobaci[óo]n|aprobar|orders?\b|pending|approv/i.test(texto)) add('ordenesPendientes');
+  if (/competencia|competidor|cadena|competitor|competition|chain/i.test(texto) && sku) add('preciosCompetencia', { sku });
 
   return plan;
 }

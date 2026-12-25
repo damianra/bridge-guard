@@ -90,6 +90,27 @@ describe('analysis tools — shape + aggregates sobre DB real', () => {
     expect(new Set(cadenas).size).toBe(cadenas.length); // una por cadena
   });
 
+  it('metricasRecompra computa velocidad, landed, EOQ/SS/ROP y margen', async () => {
+    const r = await runTool('metricasRecompra', { sku: SKU_CON_VENTAS });
+    expect(r.producto.sku).toBe(SKU_CON_VENTAS);
+    expect(r.velocidad_diaria).toBeGreaterThan(0);
+    expect(r.proveedores.length).toBeGreaterThanOrEqual(1);
+    for (const m of r.proveedores) {
+      // landed nunca puede ser menor que el costo unitario
+      expect(m.landed_unitario).toBeGreaterThanOrEqual(m.costo_unitario);
+      if (m.eoq != null) expect(m.eoq).toBeGreaterThan(0);
+      if (m.punto_reposicion != null) expect(m.punto_reposicion).toBeGreaterThanOrEqual(0);
+      if (m.margen_actual_pct != null) {
+        expect(m.margen_actual_pct).toBeLessThan(100);
+      }
+    }
+  });
+
+  it('metricasRecompra con SKU inexistente devuelve error controlado', async () => {
+    const r = await runTool('metricasRecompra', { sku: 'NOEXISTE' });
+    expect(r.error).toMatch(/no existe/);
+  });
+
   it('SKU inexistente devuelve error controlado, no throw', async () => {
     const r = await runTool('compararProveedores', { sku: 'NOEXISTE' });
     expect(r.error).toMatch(/no existe/);

@@ -75,4 +75,17 @@ describe('context planner', () => {
     const r = await planContext('¿cómo coordino las compras del trimestre?');
     expect(r.tools).not.toContain('ordenesPendientes');
   });
+
+  it('recompra + SKU → planea metricasRecompra con valores computados', async () => {
+    const r = await planContext(`informe de recompra de ${SKU_CON_VENTAS}`);
+    expect(r.tools).toContain('metricasRecompra');
+    expect(r.texto).toMatch(/velocidad [\d.]+ u\/día/);
+    expect(r.texto).toMatch(/EOQ \d+u/);
+  });
+
+  it('keywords en inglés también disparan tools (post-i18n)', async () => {
+    const r = await planContext(`restock report for ${SKU_CON_VENTAS}, compare supplier costs`);
+    expect(r.tools.length).toBeGreaterThan(0);
+    expect(r.tools).toContain('metricasRecompra');
+  });
 });
