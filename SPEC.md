@@ -383,6 +383,22 @@ Extends TASK 18 patterns with the verb classes a user asked about:
   this code" is not). Same ≤4-word window; everyday procurement objects
   (código, programa) deliberately excluded as FP-prone.
 
+### TASK 20: Real cloud agent via Devin CLI — `server/services/cloud-llm.js`
+
+Replace the simulated cloud LLM with the installed Devin CLI as the
+"cloud" agent (`devin -p --respect-workspace-trust false`).
+
+- `callCloudLLM` spawns `devin` (no shell — prompt passed as argv) with a
+  system-style wrapper: procurement-assistant role, answer in Rioplatense
+  Spanish, cite `[TYPE_HASH6]` placeholders verbatim, never invent values.
+- Neutral cwd (`os.tmpdir()/bridgeguard-cloud`) — the cloud agent must not
+  read repo files; the obfuscated payload is the only thing it sees.
+- `CLOUD_LLM_MODE` env (`devin` | `simulated`, default `devin`) and
+  `DEVIN_TIMEOUT_MS` (default 120s). On missing binary, non-zero exit, or
+  timeout → fallback to the existing templates (resilience for the demo).
+- Response flows through `reIdentify()` unchanged — placeholders Devin
+  cites come back with real values.
+
 ## 8. Acceptance Criteria
 
 ### Functional

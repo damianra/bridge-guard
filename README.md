@@ -14,7 +14,7 @@ prompt (raw)
        + flags malicious intent (injection, extraction, credentials)
   → 2a. BLOQUEADO → polite refusal, audited in consultas_log
   → 2b. RED or offline → local Qwen generates the answer with real context
-  → 2c. GREEN/YELLOW → OBFUSCATE → simulated cloud → RE-IDENTIFY
+  → 2c. GREEN/YELLOW → OBFUSCATE → cloud (Devin CLI) → RE-IDENTIFY
   → 3. persist to consultas_log + respond
 ```
 
@@ -92,8 +92,10 @@ del 18%? ¿Qué proveedor alternativo tengo para MR00001?
 
 - Proper-name masking covers DB-loaded supplier/contact names plus a static
   list — production would need NER.
-- The "cloud" is simulated; the demonstrated value is the pipeline, not the
-  response quality.
+- The "cloud" is the installed Devin CLI (`devin -p`, neutral cwd +
+  whitelisted env — `CLOUD_LLM_MODE=devin`, set `simulated` for the
+  template fallback, which also kicks in on CLI error/timeout). The
+  no-tools restriction is prompt-level, not enforced sandboxing.
 - Ollama serializes generations by default (`OLLAMA_NUM_PARALLEL` to scale).
 - `prompt_original` is stored in `consultas_log` for internal audit; the
   history API truncates it to 100 chars.
