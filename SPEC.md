@@ -482,8 +482,10 @@ independent of other projects' tooling.
   fallback for non-`/api` GETs) — the container is self-contained
   fullstack; the AGENTS note assumed this but it was never true.
 - `.dockerignore`: node_modules, dist, .env*, .git, tests artifacts.
-- External deps stay external: Postgres + Ollama reached via env vars —
-  `host.containers.internal` for podman-to-host wiring (README §Deploy).
+- External deps stay external: Postgres + Ollama run on the host —
+  the container uses `--network=host` (Ollama binds 127.0.0.1,
+  unreachable via `host.containers.internal`) or env vars pointing at
+  a routable address when Ollama runs `OLLAMA_HOST=0.0.0.0`.
 - `docker-compose.yml`/`compose.yml` NOT added: the DB lives in the
   existing `mercadoraiz-db` container by design (SPEC §3) — compose
   would only wrap `podman run` with no added value.

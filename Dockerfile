@@ -14,7 +14,8 @@ RUN npm run build
 
 # ── Stage 2: runtime ───────────────────────────────────────────────
 FROM node:24-alpine
-ENV NODE_ENV=production
+ENV NODE_ENV=production \
+    DOTENV_CONFIG_QUIET=true
 WORKDIR /app
 
 COPY package.json package-lock.json ./

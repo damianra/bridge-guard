@@ -109,6 +109,9 @@ podman run --rm -d --name bridgeguard --network=host \
   bridgeguard
 ```
 
+`CORS_ORIGIN` is omitted on purpose — the SPA is same-origin, so CORS
+is never exercised; only set it if the API is consumed cross-origin.
+
 Verified end-to-end in-container: `/ready` green (3 DB pools + Ollama),
 login → `/analizar` VERDE→NUBE, `GET /` serves the SPA. No compose
 file: the DB intentionally lives in the shared `mercadoraiz-db`
