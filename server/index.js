@@ -3,14 +3,23 @@ import express from 'express';
 import cors from 'cors';
 import productosRouter from './routes/productos.js';
 import aiRouter from './routes/ai.js';
+import authRouter from './routes/auth.js';
 import { poolProductos } from './config/db.js';
 import { offuscator } from './utils/offuscator/engine.js';
 
 const PORT = process.env.PORT ?? 4000;
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
+      .split(',')
+      .map((s) => s.trim()),
+    credentials: true,
+  }),
+);
 app.use(express.json());
+app.use('/api/auth', authRouter);
 app.use('/api/productos', productosRouter);
 app.use('/api/ai', aiRouter);
 

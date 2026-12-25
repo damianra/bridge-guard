@@ -1,5 +1,7 @@
+import { apiFetch } from './auth.js';
+
 async function request(path, options) {
-  const res = await fetch(path, options);
+  const res = await apiFetch(path, options);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }

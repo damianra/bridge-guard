@@ -15,3 +15,6 @@ CREATE TABLE IF NOT EXISTS consultas_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_consultas_log_fecha ON consultas_log (created_at DESC);
+
+ALTER TABLE consultas_log ADD COLUMN IF NOT EXISTS user_id INTEGER;
+CREATE INDEX IF NOT EXISTS idx_consultas_log_user ON consultas_log (user_id);

@@ -413,6 +413,40 @@ Relax it: use injected internal data when relevant, otherwise answer
 with general knowledge — safe because the local model never leaves
 the machine; restricting it to internal data only buys nothing.
 
+### TASK 23: Auth — mercado-raiz users + user-scoped audit (FASE 0)
+
+Reuse the existing `usuarios`/`refresh_tokens` tables in `mercadoraiz-db`
+(admin@mercadorai.com ADMIN, GERENTE/APROBADOR/SERVICIO/BUYER seeds).
+Port the mercado-raiz auth stack adapted to bridge-guard's `pg` pools:
+
+- `server/models/auth.js`: scrypt `verifyPassword` (native crypto, same
+  `$scrypt$` format), `firmarAccessToken`/`verificarAccessToken` (jose
+  HS256, 15m, `token_version` invalidation), opaque rotating refresh
+  tokens (family reuse detection revokes the family), `autenticar`
+  (lockout 5 attempts → 15min, timing-oracle dummy verify),
+  `usuarioParaToken`, `publico`
+- `server/middleware/auth.js`: `requireAuth` (Bearer JWT → req.usuario),
+  `requireRole(...roles)`
+- `server/routes/auth.js`: `POST /login` (401 generic — no user oracle),
+  `POST /refresh` (rotates + CSRF double-submit via `mr_csrf` cookie +
+  `X-CSRF-Token`), `POST /logout`, `GET /me` — public router
+- `poolAuth` (RW) added to `config/db.js` for usuarios/refresh_tokens —
+  `poolProductos` stays RO
+- `requireAuth` on `/api/ai/*` and `/api/productos`
+- `consultas_log.user_id` (INT, nullable — cross-database, no FK);
+  audit inserts the JWT user id; `/historial` filters by user
+  (ADMIN sees all)
+- Frontend: `Login.jsx` gate, access token in memory + silent refresh on
+  boot (cookie), `Authorization: Bearer` on all requests with one
+  refresh-and-retry on 401, header shows user + logout
+- `JWT_SECRET` declared in `.env.example`; `jose` dependency added
+
+**Accepted gaps (deferred to FASE 4 hardening):** `/api/auth/login` has
+no per-IP rate limit — the per-account lockout (5 attempts → 15 min)
+mitigates targeted brute force, but distributed password-spraying
+remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
+origin (default `http://localhost:5173`).
+
 ## 8. Acceptance Criteria
 
 ### Functional

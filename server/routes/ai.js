@@ -5,8 +5,10 @@ import { callCloudLLM } from '../services/cloud-llm.js';
 import { offuscator } from '../utils/offuscator/engine.js';
 import { detectThreat, sanitizePrompt } from '../utils/guard.js';
 import { poolProductos, poolLog } from '../config/db.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
+router.use(requireAuth);
 
 const FALLBACK_RESPONSE = {
   response:
@@ -41,8 +43,8 @@ async function persistLog(entry) {
     `INSERT INTO consultas_log
        (prompt_original, prompt_ofuscado, producto_sku, classification,
         motivo_clasificacion, total_protected, detalles_proteccion,
-        modo_offline, ruta, respuesta_final, tiempo_total_ms)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        modo_offline, ruta, respuesta_final, tiempo_total_ms, user_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [
       entry.promptOriginal,
       entry.promptOfuscado,
@@ -55,6 +57,7 @@ async function persistLog(entry) {
       entry.ruta,
       entry.respuestaFinal,
       entry.tiempoMs,
+      entry.userId ?? null,
     ],
   );
 }
@@ -107,6 +110,7 @@ router.post('/analizar', async (req, res) => {
           ruta: 'BLOQUEADO',
           respuestaFinal: response,
           tiempoMs,
+          userId: req.usuario.id,
         });
       } catch (err) {
         console.error('[ai] no se pudo persistir consultas_log:', err.message);
@@ -161,6 +165,7 @@ router.post('/analizar', async (req, res) => {
         ruta,
         respuestaFinal: response,
         tiempoMs,
+        userId: req.usuario.id,
       });
     } catch (err) {
       console.error('[ai] no se pudo persistir consultas_log:', err.message);
@@ -184,14 +189,16 @@ router.post('/analizar', async (req, res) => {
 router.get('/historial', async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
   try {
+    const esAdmin = req.usuario.rol === 'ADMIN';
     const { rows } = await poolLog.query(
       `SELECT id, created_at, LEFT(prompt_original, 100) AS prompt_preview,
               producto_sku, classification, motivo_clasificacion, ruta,
               total_protected, modo_offline, tiempo_total_ms
        FROM consultas_log
+       WHERE ($1::int IS NULL OR user_id = $1)
        ORDER BY created_at DESC
-       LIMIT $1`,
-      [limit],
+       LIMIT $2`,
+      [esAdmin ? null : req.usuario.id, limit],
     );
     res.json({ historial: rows, fallback: rows.length === 0 });
   } catch {
