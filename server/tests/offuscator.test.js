@@ -70,6 +70,52 @@ describe('OffuscatorEngine.offuscate', () => {
     expect(offuscatedText).not.toContain('Álvarez Hnos SA');
   });
 
+  it('ofusca PII argentina: CUIT, DNI, domicilio y CBU (T31)', () => {
+    const { offuscatedText, stats } = engine.offuscate(
+      'Cliente CUIT 30-71234567-8, DNI 30.123.456, domicilio Calle San Martín 1234, CBU 0000003100012345678901',
+    );
+    for (const raw of ['30-71234567-8', '30.123.456', 'Calle San Martín 1234', '0000003100012345678901']) {
+      expect(offuscatedText).not.toContain(raw);
+    }
+    for (const type of ['CUIT', 'DNI', 'DOMICILIO', 'CBU']) {
+      expect(offuscatedText).toMatch(new RegExp(`\\[${type}_[A-F0-9]{6}\\]`));
+      expect(stats.byType[type]).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('CUIT con prefijo y sin guiones; documento con prefijo', () => {
+    const { offuscatedText } = engine.offuscate(
+      'CUIT: 30712345678 y documento 25.456.789 en el alta',
+    );
+    expect(offuscatedText).not.toContain('30712345678');
+    expect(offuscatedText).not.toContain('25.456.789');
+  });
+
+  it('un domicilio multi-palabra se enmascara entero y antes que nombres literales', () => {
+    // "Martín" está en USUARIOS_COMUNES — sin el reorden patrones-antes-
+    // literales, "Calle San Martín" se rompía en placeholders mezclados.
+    const { offuscatedText, stats } = engine.offuscate(
+      'depósito en Calle San Martín 1234',
+    );
+    expect(offuscatedText).toContain('[DOMICILIO_');
+    expect(offuscatedText).not.toContain('Martín');
+    expect(stats.byType.DOMICILIO).toBe(1);
+  });
+
+  it('un nombre de persona suelto sigue enmascarando', () => {
+    const { offuscatedText } = engine.offuscate('Martín confirmó la entrega');
+    expect(offuscatedText).toContain('[USUARIO_');
+    expect(offuscatedText).not.toContain('Martín');
+  });
+
+  it('no ofusca avenida sin numeración ni texto común', () => {
+    const { offuscatedText, stats } = engine.offuscate(
+      'la avenida corrientes tiene mucho tráfico',
+    );
+    expect(offuscatedText).toContain('avenida corrientes');
+    expect(stats.byType.DOMICILIO ?? 0).toBe(0);
+  });
+
   it('devuelve stats con total y byType correctos', () => {
     const { stats } = engine.offuscate('a@b.com y c@d.com, MR00001');
     expect(stats.byType.EMAIL).toBe(2);
