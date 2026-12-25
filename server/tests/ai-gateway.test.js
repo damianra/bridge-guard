@@ -6,6 +6,7 @@ import { offuscator } from '../utils/offuscator/engine.js';
 import { poolLog, poolProductos, poolAuth } from '../config/db.js';
 import { firmarAccessToken } from '../models/auth.js';
 import metricsRouter from '../routes/metrics.js';
+import healthRouter from '../routes/health.js';
 import { decryptField } from '../utils/audit-crypto.js';
 
 let server;
@@ -31,8 +32,8 @@ let maxLogId = 0;
 beforeAll(async () => {
   // Deterministic Ollama mock: classifier -> AMARILLO, responder -> canned text.
   vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
-    const { prompt } = JSON.parse(opts.body);
-    const isClassifier = prompt.includes('clasificador de seguridad');
+    const { prompt = '' } = opts?.body ? JSON.parse(opts.body) : {};
+    const isClassifier = String(prompt).includes('clasificador de seguridad');
     const response = isClassifier
       ? JSON.stringify(prompt.includes('FLAG_MALICIOSO')
         ? { color: 'VERDE', motivo: 'test-mock', malicioso: true, tipo_riesgo: 'inyeccion' }
@@ -52,6 +53,7 @@ beforeAll(async () => {
   app.use(express.json());
   app.use('/api/ai', aiRouter);
   app.use('/api/metrics', metricsRouter);
+  app.use('/', healthRouter);
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://localhost:${server.address().port}`;
 
@@ -187,5 +189,19 @@ describe('GET /api/metrics (T33)', () => {
 
     const resAnon = await realFetch(`${base}/api/metrics`);
     expect(resAnon.status).toBe(401);
+  });
+});
+
+describe('GET /health + /ready (T41)', () => {
+  it('health always 200; ready green when deps answer (ollama stubbed 200)', async () => {
+    const h = await (await realFetch(`${base}/health`)).json();
+    expect(h.ok).toBe(true);
+    expect(h).toHaveProperty('uptime_s');
+
+    const r = await (await realFetch(`${base}/ready`)).json();
+    expect(r.ready).toBe(true);
+    for (const name of ['db_productos', 'db_auth', 'db_log', 'ollama']) {
+      expect(r.checks[name].ok).toBe(true);
+    }
   });
 });

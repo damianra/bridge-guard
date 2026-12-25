@@ -12,6 +12,7 @@ import crypto, {
 } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { poolAuth } from '../config/db.js';
+import { log } from '../utils/logger.js';
 
 // --- Passwords (scrypt, formato $scrypt$N,r,p$salt$hash) ---
 
@@ -72,7 +73,7 @@ const secret = () => {
   const s = process.env.JWT_SECRET || 'dev-only-jwt-secret-do-not-use-in-prod';
   if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET && !warnSinSecret) {
     warnSinSecret = true;
-    console.warn('JWT_SECRET no configurado — usando secreto dev inseguro');
+    log.warn({ module: 'auth' }, 'JWT_SECRET no configurado — usando secreto dev inseguro');
   }
   return new TextEncoder().encode(s);
 };

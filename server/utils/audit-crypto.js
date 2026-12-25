@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { log } from './logger.js';
 
 // AES-256-GCM at-rest encryption for sensitive audit columns
 // (prompt_original, respuesta_final). Format: enc:v1:<iv>:<tag>:<ct> b64.
@@ -14,7 +15,7 @@ const key = KEY_ENV
   : null;
 
 if (!key) {
-  console.warn('[audit-crypto] AUDIT_ENCRYPTION_KEY no configurada — consultas_log se guarda en texto plano (solo dev)');
+  log.warn({ module: 'audit-crypto' }, 'AUDIT_ENCRYPTION_KEY no configurada — consultas_log se guarda en texto plano (solo dev)');
 }
 
 export function encryptField(plain) {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { poolLog } from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { log } from '../utils/logger.js';
 
 const router = Router();
 
@@ -51,7 +52,7 @@ router.get('/', async (_req, res) => {
       latencia_ms: { nube_avg: m.avg_ms_nube, local_avg: m.avg_ms_local },
     });
   } catch (err) {
-    console.error('[metrics] error:', err.message);
+    log.error({ module: 'metrics', err: err.message }, 'error');
     res.status(500).json({ error: 'No se pudieron calcular las métricas' });
   }
 });

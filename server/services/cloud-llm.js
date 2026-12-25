@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { log } from '../utils/logger.js';
 import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -94,15 +95,15 @@ async function callSimulated(offuscatedText, map) {
 
 export async function callCloudLLM(offuscatedText, map, context = {}) {
   // Demo evidence: this is the exact payload a real cloud LLM would see.
-  console.log('[cloud-llm] payload saliente (ofuscado):\n' + offuscatedText);
+  log.info({ module: 'cloud-llm', payload: offuscatedText }, 'payload saliente (ofuscado)');
 
   if (MODE === 'devin') {
     try {
       const response = await callDevinCLI(offuscatedText);
       if (response) return { response, urlProtocolo: '' };
-      console.warn('[cloud-llm] devin vacío — fallback a simulado');
+      log.warn({ module: 'cloud-llm' }, 'devin vacío — fallback a simulado');
     } catch (e) {
-      console.warn(`[cloud-llm] devin falló (${e.message}) — fallback a simulado`);
+      log.warn({ module: 'cloud-llm', err: e.message }, 'devin falló — fallback a simulado');
     }
   }
   return callSimulated(offuscatedText, map);

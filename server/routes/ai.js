@@ -8,6 +8,7 @@ import { poolProductos, poolLog } from '../config/db.js';
 import { encryptField, decryptField } from '../utils/audit-crypto.js';
 import { planContext } from '../services/context-planner.js';
 import { requireAuth } from '../middleware/auth.js';
+import { log } from '../utils/logger.js';
 import { aiLimiter } from '../middleware/rate-limit.js';
 
 const router = Router();
@@ -118,7 +119,7 @@ router.post('/analizar', async (req, res) => {
           userId: req.usuario.id,
         });
       } catch (err) {
-        console.error('[ai] no se pudo persistir consultas_log:', err.message);
+        log.error({ module: 'ai', err: err.message }, 'no se pudo persistir consultas_log');
       }
       return res.json({
         response,
@@ -175,7 +176,7 @@ router.post('/analizar', async (req, res) => {
       // value it only saw as a placeholder, flag it in the audit log.
       scan = offuscator.scanCloudResponse(out.response, map);
       if (scan.posibleFuga) {
-        console.warn('[ai] posible fuga en respuesta nube:', scan.coincidencias.length, 'valor(es) originales detectados');
+        log.warn({ module: 'ai', coincidencias: scan.coincidencias.length }, 'posible fuga en respuesta nube');
       }
       response = offuscator.reidentify(out.response, map);
     }
@@ -197,7 +198,7 @@ router.post('/analizar', async (req, res) => {
         userId: req.usuario.id,
       });
     } catch (err) {
-      console.error('[ai] no se pudo persistir consultas_log:', err.message);
+      log.error({ module: 'ai', err: err.message }, 'no se pudo persistir consultas_log');
     }
 
     res.json({

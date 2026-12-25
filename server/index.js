@@ -6,6 +6,8 @@ import productosRouter from './routes/productos.js';
 import aiRouter from './routes/ai.js';
 import authRouter from './routes/auth.js';
 import metricsRouter from './routes/metrics.js';
+import healthRouter from './routes/health.js';
+import { log } from './utils/logger.js';
 import { poolProductos, poolAuth, poolLog } from './config/db.js';
 import { offuscator } from './utils/offuscator/engine.js';
 
@@ -28,6 +30,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/productos', productosRouter);
 app.use('/api/ai', aiRouter);
 app.use('/api/metrics', metricsRouter);
+app.use('/', healthRouter);
 
 async function loadDynamicData() {
   // Each source degrades independently — an auth-DB failure must not
@@ -42,7 +45,7 @@ async function loadDynamicData() {
     proveedores = rows.map((r) => r.nombre);
     contactos = rows.map((r) => r.contacto);
   } catch (err) {
-    console.error('[offuscator] no se pudieron cargar proveedores:', err.message);
+    log.error({ module: 'offuscator', err: err.message }, 'no se pudieron cargar proveedores');
   }
   try {
     // Employee names are PII too (T31): full name + capitalized parts
@@ -55,13 +58,13 @@ async function loadDynamicData() {
       return [r.nombre, ...partes];
     });
   } catch (err) {
-    console.error('[offuscator] no se pudieron cargar empleados:', err.message);
+    log.error({ module: 'offuscator', err: err.message }, 'no se pudieron cargar empleados');
   }
   offuscator.setDynamicData({
     proveedores,
     usuarios: [...contactos, ...empleados],
   });
-  console.log(`[offuscator] ${proveedores.length} proveedores + ${empleados.length} literales de empleados`);
+  log.info({ module: 'offuscator', proveedores: proveedores.length, empleados: empleados.length }, 'literales dinámicos cargados');
 }
 
 // Audit retention (T35): rows older than AUDIT_RETENTION_DAYS are
@@ -74,14 +77,14 @@ async function purgeOldAuditRows() {
       'DELETE FROM consultas_log WHERE created_at < $1',
       [cutoff],
     );
-    if (rowCount) console.log(`[audit] ${rowCount} filas de consultas_log purgadas (> ${RETENTION_DAYS}d)`);
+    if (rowCount) log.info({ module: 'audit', rows: rowCount, retention_days: RETENTION_DAYS }, 'filas de consultas_log purgadas');
   } catch (err) {
-    console.error('[audit] purge falló:', err.message);
+    log.error({ module: 'audit', err: err.message }, 'purge falló');
   }
 }
 
 app.listen(PORT, () => {
-  console.log(`BridgeGuard API en http://localhost:${PORT}`);
+  log.info({ module: 'api', port: PORT }, `BridgeGuard API en http://localhost:${PORT}`);
   loadDynamicData();
   purgeOldAuditRows();
   setInterval(purgeOldAuditRows, 24 * 60 * 60 * 1000).unref();
