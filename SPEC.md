@@ -26,10 +26,10 @@ internal negotiation) is detected even when there is no obfuscatable data.
 | Decision | Value |
 |----------|-------|
 | Local LLM | **Real Ollama with `qwen2.5:3b`** — VERIFIED: installed (1.9GB), returns valid JSON in ~1.8s on CPU |
-| Cloud LLM | **Simulated** with hardcoded responses per case (avoid cost and API keys in the PoC) |
+| Cloud LLM | **Devin CLI** (`devin -p`, TASK 20) with simulated-template fallback via `CLOUD_LLM_MODE` |
 | Pipeline | **Classify (original) → route → obfuscate only if going to cloud → re-identify** |
 | Local resolution | **Second use of Qwen 3B**: for RED or offline, Qwen *generates* the local response with real data (no hardcoded text) |
-| Authentication | **Open session**, no login. The user is identified by context (selected product) |
+| Authentication | **JWT login required** (TASK 23): mercado-raiz `usuarios` table, 15-min access JWT + rotating refresh cookie; audit is per-user |
 | History | **Yes**, `consultas_log` in a separate `bridgeguard` database in the same container |
 | Offline Mode | **Manual toggle** in the UI; forces local route while classification still runs |
 | Database | **Reuses `mercadoraiz-db` container** (postgres:16, podman) — VERIFIED: 1,471 real products |
@@ -446,6 +446,18 @@ no per-IP rate limit — the per-account lockout (5 attempts → 15 min)
 mitigates targeted brute force, but distributed password-spraying
 remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
 origin (default `http://localhost:5173`).
+
+### TASK 24: Documentation pass — README completeness
+
+Docs-only task. Bring `README.md` up to date with the current system:
+demo users table (already present from TASK 23 — keep), full
+environment-variable reference (`DATABASE_URL_*`, `OLLAMA_*`,
+`CLOUD_LLM_MODE`, `DEVIN_TIMEOUT_MS`, `JWT_SECRET`, `CORS_ORIGIN`,
+`PORT`), three-pool architecture description (RO productos / RW auth /
+RW log), auth endpoint reference (`/api/auth/*` + which routes require
+Bearer), the three verified demo prompts (VERDE/AMARILLO/ROJO), and
+login-lockout/rate-limit gap notes in Known limitations. No code
+changes.
 
 ## 8. Acceptance Criteria
 
