@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 36: Production secrets pattern (FASE 4)
+
+`.env.production.example` documents the required env vars with
+`<vault://...>` references instead of values — production secrets come
+from a secrets manager injected as process env, never a committed file.
+`.env.example` keeps real dev-only values (localhost podman creds);
+README gets a "Secrets in production" note flagging JWT_SECRET and
+AUDIT_ENCRYPTION_KEY as mandatory-in-prod.
+
 ### TASK 35: Audit retention + at-rest encryption (FASE 4)
 
 `consultas_log` holds raw prompts and re-identified responses — it IS

@@ -67,6 +67,14 @@ All declared in `.env.example` — copy to `.env` (gitignored):
 | `DEVIN_TIMEOUT_MS` | `120000` | Cloud-agent timeout → simulated fallback |
 | `JWT_SECRET` | *(required in prod)* | HS256 signing secret — generate with `openssl rand -hex 32`; a dev fallback exists but logs a warning |
 | `CORS_ORIGIN` | `http://localhost:5173` | Allowed origins, comma-separated |
+| `AUDIT_ENCRYPTION_KEY` | *(required in prod)* | AES-256-GCM key for `prompt_original`/`respuesta_final` — 64 hex chars or any string (sha256'd); unset = plaintext (dev only, warns) |
+| `AUDIT_RETENTION_DAYS` | `90` | `consultas_log` rows older than N days are purged daily |
+
+**Secrets in production**: don't ship `.env` — inject values from a
+secrets manager (AWS SM / Key Vault / Vault / Doppler) as process env.
+`.env.production.example` documents every variable with a `<vault://…>`
+reference; `JWT_SECRET` and `AUDIT_ENCRYPTION_KEY` are **mandatory**
+there (the file has no safe defaults).
 
 ## Demo users
 
