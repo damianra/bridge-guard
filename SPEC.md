@@ -467,6 +467,22 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 48: Guard 'reglas' domain lookahead (deferred-gap fix)
+
+INSTRUCTION_OVERRIDE's `reglas?` target gained the same domain-noun
+lookahead T30 gave `controles?`/`filtros?`: business/data rule targets
+(validación, negocio, calidad, stock, inventario, precios, márgenes,
+productos, descuentos, reorden, reposición, promociones, ventas,
+compras, devoluciones) no longer block — "¿cómo evitar
+romper las reglas de validación?" was the residual FP. 'reglas del
+sistema/asistente' and bare 'reglas' still block (no exclusion);
+'auditoría' was pulled from the exclusion list per review — compliance
+rules sit semantically closer to security rules → fail-closed.
+Residual asymmetry accepted: "saltate el paso de validación" still
+blocks via the `pasos` target while "ignorá las reglas de validación"
+passes the guard (classifier still sees it). Golden eval unchanged:
+95.4%, 0 escapes; 3 counter-cases added to the dataset.
+
 ### TASK 47: Error states in UI (FASE 6)
 
 `callCloudLLM`'s simulated path now returns `simulado: true` — the route
