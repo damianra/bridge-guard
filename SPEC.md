@@ -467,6 +467,24 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 46: Literal matching hardening (deferred-gap fix)
+
+The T26 review caught a real leak: obfuscator literals were
+case-sensitive — "distribuidora nacional sa" (lowercase) escaped to the
+cloud. `literalBoundary` now matches multi-word literals
+case-insensitively AND accent-folded (NFD strip + vowel classes), so
+"frescos del sur sa"/"maria lopez"/"DISTRIBUIDORA NACIONAL SA" all mask.
+Single-word literals stay case-sensitive + accent-exact — lowercase
+domain words ("central", "mayorista") would over-mask otherwise.
+`setDynamicData` additionally rejects descriptive literals — labels
+composed only of domain words ('Ventas Mayoristas', 'Agente de
+reposición' — real values in the seed) aren't PII and would over-mask
+legitimate domain text; entity suffixes (SA/SRL/…) always keep a
+literal regardless of its other words.
+Residual accepted gaps: a lowercase single-word person name still
+escapes (trade-off vs. masking common words); case variants of the same
+entity produce distinct placeholders (correct, mildly inflates tokens).
+
 ### TASK 45: Cloud payload transparency (FASE 6)
 
 The `/api/ai/analizar` response now includes `promptOfuscado` — the exact
