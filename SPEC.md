@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 34: Rate limiting (FASE 4)
+
+`express-rate-limit` (v7): `loginLimiter` on `/api/auth/login` (20
+failed attempts / 15 min per IP, `skipSuccessfulRequests` — demo users
+share an IP and good logins mustn't burn quota; closes the T23
+password-spraying gap) and `aiLimiter` on `/api/ai/*` (60 / min per IP —
+LLM calls are expensive). `standardHeaders`, `legacyHeaders: false`,
+429 JSON body.
+
 ### TASK 33: Protection metrics endpoint (FASE 3)
 
 `GET /api/metrics` (requireAuth + requireRole('ADMIN')) aggregates

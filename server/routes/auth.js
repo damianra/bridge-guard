@@ -13,6 +13,7 @@ import {
   rotarRefresh,
 } from '../models/auth.js';
 import { requireAuth } from '../middleware/auth.js';
+import { loginLimiter } from '../middleware/rate-limit.js';
 
 const router = Router();
 
@@ -57,7 +58,7 @@ const generica401 = (res) =>
 // POST /api/auth/login {email, password} → {access_token, usuario}
 // + Set-Cookie refresh/csrf. 401 genérica idéntica ante cualquier
 // fallo (sin oráculo de usuario).
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return badRequest(res, 'email y password son requeridos');
