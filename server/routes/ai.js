@@ -20,7 +20,7 @@ const FALLBACK_RESPONSE = {
     'servicios externos. Reintentá en unos segundos.',
   classification: 'AMARILLO',
   motivoClasificacion: 'Fallback: error interno del gateway',
-  ruta: 'LOCAL',
+  ruta: null,
   stats: { totalProtected: 0, byType: {} },
   alertaFuga: false,
   urlProtocolo: '',
@@ -202,16 +202,19 @@ router.post('/analizar', async (req, res) => {
     let response;
     let urlProtocolo = '';
     let simulado = false;
+    let esFallback = false;
     let scan = { posibleFuga: false, coincidencias: [] };
     if (localOnly) {
       const alternativas = productoSeleccionado?.sku
         ? await fetchAlternativas(productoSeleccionado.sku)
         : [];
-      response = await respondLocally(promptLimpio, {
+      const out = await respondLocally(promptLimpio, {
         producto: productoSeleccionado,
         alternativas,
         analisis: analisis.texto,
       });
+      response = out.text;
+      esFallback = out.esFallback;
     } else {
       const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado });
       urlProtocolo = out.urlProtocolo;
@@ -234,7 +237,7 @@ router.post('/analizar', async (req, res) => {
         classification: color,
         motivo,
         totalProtected: stats.total,
-        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga, es_simulado: simulado },
+        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga, es_simulado: simulado, es_fallback: esFallback },
         modoOffline: !!offlineMode,
         ruta,
         respuestaFinal: response,
@@ -257,6 +260,7 @@ router.post('/analizar', async (req, res) => {
       analisis: analisis.tools,
       promptOfuscado,
       simulado,
+      esFallback,
       tiempoMs,
     });
   } catch {

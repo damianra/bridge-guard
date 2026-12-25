@@ -139,6 +139,7 @@ describe('POST /api/ai/analizar', () => {
     });
     expect(res.ruta).toBe('LOCAL');
     expect(res.response).toBe('respuesta local simulada');
+    expect(res.esFallback).toBe(false); // responder OK → no fallback flag
     expect(res.stats.totalProtected).toBeGreaterThan(0); // stats still computed
 
     const { rows } = await poolLog.query(

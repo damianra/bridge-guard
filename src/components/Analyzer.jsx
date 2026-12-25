@@ -138,7 +138,9 @@ export default function Analyzer() {
             {resultado.esFallback && (
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 ring-1 ring-red-200 px-3 py-1 text-xs font-semibold">
-                  Error del gateway — nada salió de la máquina
+                  {resultado.ruta === 'LOCAL'
+                    ? 'Modelo local no disponible — nada salió de la máquina'
+                    : 'Error del gateway — nada salió de la máquina'}
                 </span>
                 <button
                   type="button"
