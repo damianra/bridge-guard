@@ -28,6 +28,10 @@ router.get('/', async (_req, res) => {
                                                                  AS fallbacks_clasificador,
         COUNT(*) FILTER (WHERE (detalles_proteccion->>'posible_fuga')::boolean IS TRUE)::int
                                                                  AS posibles_fugas,
+        COUNT(*) FILTER (WHERE (detalles_proteccion->>'es_simulado')::boolean IS TRUE)::int
+                                                                 AS respuestas_simuladas,
+        COUNT(*) FILTER (WHERE (detalles_proteccion->>'es_fallback')::boolean IS TRUE)::int
+                                                                 AS fallbacks_respuesta,
         COALESCE(ROUND(AVG(tiempo_total_ms) FILTER (WHERE ruta = 'NUBE')), 0)::int  AS avg_ms_nube,
         COALESCE(ROUND(AVG(tiempo_total_ms) FILTER (WHERE ruta = 'LOCAL')), 0)::int AS avg_ms_local
       FROM consultas_log
@@ -48,6 +52,8 @@ router.get('/', async (_req, res) => {
         pct_con_datos: m.total ? Math.round((m.con_datos_protegidos / m.total) * 100) : 0,
         fallbacks_clasificador: m.fallbacks_clasificador,
         posibles_fugas: m.posibles_fugas,
+        respuestas_simuladas: m.respuestas_simuladas,
+        fallbacks_respuesta: m.fallbacks_respuesta,
       },
       latencia_ms: { nube_avg: m.avg_ms_nube, local_avg: m.avg_ms_local },
     });

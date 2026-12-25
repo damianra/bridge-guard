@@ -467,6 +467,21 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 50: Deferred-gap cleanup — LOCAL fallback UX + health metrics
+
+Two residuals closed:
+
+- `respondLocally` now returns `{text, esFallback}` instead of a bare
+  string — a LOCAL-route Ollama outage (or empty generation) surfaces
+  the same `esFallback` flag the UI already rendered for whole-request
+  failures: red badge + Reintentar. Analyzer's badge label is now
+  route-aware ("Modelo local no disponible" vs "Error del gateway").
+  Persisted as `detalles_proteccion.es_fallback` (JSONB, no migration).
+- `/api/metrics` gained `respuestas_simuladas` (cloud LLM down →
+  simulated template responses) and `fallbacks_respuesta` (local
+  responder down) under `proteccion` — the two LLM-health signals
+  T47/T50 started persisting now surface to ADMINs.
+
 ### TASK 49: EN/ES domain-exclusion symmetry (deferred-gap fix)
 
 The documented asymmetry: the EN branch excluded domains only on

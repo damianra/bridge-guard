@@ -43,8 +43,8 @@ ${originalText}
   try {
     const raw = await generate(prompt);
     const response = raw.trim();
-    return response || FALLBACK_RESPONSE;
+    return { text: response || FALLBACK_RESPONSE, esFallback: !response };
   } catch {
-    return FALLBACK_RESPONSE;
+    return { text: FALLBACK_RESPONSE, esFallback: true };
   }
 }
