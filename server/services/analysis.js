@@ -159,13 +159,17 @@ async function metricasRecompra({ sku }) {
   const metricas = proveedores.map((p) => {
     const lead = leadMedio(p);
     const unidadesMin = p.pedido_minimo_monto > 0 && p.costo_unitario > 0
-      ? Math.max(1, Math.floor(p.pedido_minimo_monto / p.costo_unitario))
+      ? Math.max(1, Math.ceil(p.pedido_minimo_monto / p.costo_unitario))
       : null;
-    const landed = p.costo_unitario + (unidadesMin ? p.costo_envio / unidadesMin : 0);
     const demandaAnual = velocidad * 365;
     const eoq = demandaAnual > 0 && p.costo_envio > 0 && p.costo_unitario > 0
       ? Math.ceil(Math.sqrt((2 * demandaAnual * p.costo_envio) / (HOLDING_PCT * p.costo_unitario)))
       : null;
+    // Amortize shipping over min-order units (or EOQ when no min order);
+    // landed is never understated by shipping we can't place.
+    const unidadesAmortizacion = unidadesMin ?? eoq;
+    const landed = p.costo_unitario +
+      (unidadesAmortizacion ? p.costo_envio / unidadesAmortizacion : 0);
     // confiabilidad desconocida -> sin SS computable, no "máximo"
     const ss = lead != null && p.confiabilidad_pct != null
       ? Math.ceil(velocidad * lead * (1 - p.confiabilidad_pct / 100))
@@ -186,7 +190,7 @@ async function metricasRecompra({ sku }) {
   });
 
   // Deterministic verdict — the recommendation is data, not prose:
-  // lowest landed cost wins (ties keep the principal supplier);
+  // lowest landed cost wins (ties keep the first row, ordered by unit cost);
   // suggested qty covers max(EOQ, min-order units, ROP deficit).
   let veredicto = null;
   const enQuiebre = producto.stock_actual <= producto.stock_minimo;
