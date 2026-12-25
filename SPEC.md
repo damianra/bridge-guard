@@ -467,6 +467,14 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 33: Protection metrics endpoint (FASE 3)
+
+`GET /api/metrics` (requireAuth + requireRole('ADMIN')) aggregates
+consultas_log — no prompt content exposed: totals by classification
+and route, % of queries with protected data, fallback rate
+(`motivo LIKE 'Fallback%'`), posible_fuga rate, avg tiempo_ms per
+route, and a last-7-days counter. Feeds T41 observability.
+
 ### TASK 32: Cloud-response leak scan before re-identify (FASE 3)
 
 The cloud could echo a real sensitive value it "guessed" (or that

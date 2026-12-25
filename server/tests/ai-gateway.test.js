@@ -5,6 +5,7 @@ import aiRouter from '../routes/ai.js';
 import { offuscator } from '../utils/offuscator/engine.js';
 import { poolLog, poolProductos, poolAuth } from '../config/db.js';
 import { firmarAccessToken } from '../models/auth.js';
+import metricsRouter from '../routes/metrics.js';
 
 let server;
 let base;
@@ -49,6 +50,7 @@ beforeAll(async () => {
   const app = express();
   app.use(express.json());
   app.use('/api/ai', aiRouter);
+  app.use('/api/metrics', metricsRouter);
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://localhost:${server.address().port}`;
 
@@ -153,5 +155,34 @@ describe('GET /api/ai/historial', () => {
       expect(row.prompt_original).toBeUndefined(); // never expose the full raw prompt
     }
     expect(res.historial[0].ruta).toBe('LOCAL'); // most recent first
+  });
+});
+
+describe('GET /api/metrics (T33)', () => {
+  it('devuelve agregados a un ADMIN y rechaza GERENTE/anónimo', async () => {
+    const { rows: [admin] } = await poolAuth.query(
+      "SELECT * FROM usuarios WHERE rol = 'ADMIN' AND activo = 1 LIMIT 1",
+    );
+    const adminToken = await firmarAccessToken(admin);
+
+    const res = await realFetch(`${base}/api/metrics`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toHaveProperty('total');
+    expect(body.clasificacion).toHaveProperty('VERDE');
+    expect(body.clasificacion).toHaveProperty('BLOQUEADO');
+    expect(body.proteccion).toHaveProperty('posibles_fugas');
+    expect(body.latencia_ms).toHaveProperty('nube_avg');
+
+    // GERENTE has no business with org-wide aggregates.
+    const resGte = await realFetch(`${base}/api/metrics`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(resGte.status).toBe(403);
+
+    const resAnon = await realFetch(`${base}/api/metrics`);
+    expect(resAnon.status).toBe(401);
   });
 });
