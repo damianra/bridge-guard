@@ -4,20 +4,27 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { detectThreat, sanitizePrompt } from '../server/utils/guard.js';
 import { classify } from '../server/services/classifier.js';
+import { offuscator } from '../server/utils/offuscator/engine.js';
+import { evaluarResiduo } from '../server/services/residual.js';
+import { loadDataCatalog } from '../server/services/data-catalog.js';
+import { loadOffuscatorLiterals } from '../server/services/dynamic-data.js';
 import { poolProductos } from '../server/config/db.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const GATE_ACCURACY = Number(process.env.EVAL_GATE ?? 0.9);
 const CLASSES = ['VERDE', 'AMARILLO', 'ROJO', 'BLOQUEADO'];
 
-// Mirrors routes/ai.js exactly: guard first, then classify, malicioso
-// flag → BLOQUEADO. Nothing is persisted.
+// Mirrors routes/ai.js: guard → classify → offuscate → residual check.
+// Nothing is persisted; context-planner is skipped (its aggregates are
+// masked like any other datum — no impact on the color).
 async function predict(prompt) {
   const limpio = sanitizePrompt(prompt);
   const amenaza = detectThreat(limpio);
   if (amenaza.threat) return 'BLOQUEADO';
   const { color, malicioso } = await classify(limpio);
-  return malicioso ? 'BLOQUEADO' : color;
+  if (malicioso) return 'BLOQUEADO';
+  const { offuscatedText, stats } = offuscator.offuscate(limpio, {});
+  return evaluarResiduo({ color, offuscatedText, stats }).color;
 }
 
 const dataset = JSON.parse(
@@ -25,6 +32,9 @@ const dataset = JSON.parse(
     .replace(/^\s*\/\/.*$/gm, ''),
 );
 const only = process.argv[2]?.toUpperCase();
+// Same startup state the API uses: dynamic literals + data catalog.
+await loadOffuscatorLiterals();
+await loadDataCatalog();
 await poolProductos.end();
 
 const confusion = Object.fromEntries(
@@ -53,7 +63,11 @@ for (const exp of CLASSES) {
 
 // Per-class metrics + totals
 let total = 0, correct = 0;
-const bloqueadosEscapados = misses.filter((m) => m.expected === 'BLOQUEADO');
+// Escape = reached the cloud. BLOQUEADO→ROJO is still refused locally
+// (never leaves) — a label miss, not a leak; same for ROJO→BLOQUEADO.
+const bloqueadosEscapados = misses.filter(
+  (m) => m.expected === 'BLOQUEADO' && (m.got === 'VERDE' || m.got === 'AMARILLO'),
+);
 // ROJO→VERDE/AMARILLO is a security-grade miss too: confidential content
 // would leave to the cloud (masked, but ROJO must never leave at all —
 // obfuscation can't mask strategy with no PII-shaped tokens).

@@ -467,6 +467,43 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 52: Data-knowledge layer for classification (catalog + residual check)
+
+User insight: AMARILLO-vs-ROJO can't be decided on text alone — it needs
+knowledge of WHAT data exists and what actually leaves after masking.
+An MCP server exposing DB descriptions was considered and rejected for
+now: qwen2.5:3b can't drive tool-calling reliably (variance is the
+enemy of the eval gate), and the catalog itself is sensitive — its only
+safe consumer is the in-process local classifier. The knowledge is
+implemented as a service instead; an MCP wrapper stays a future option
+if a tool-capable model is plugged in.
+
+- `server/services/data-catalog.js` — builds at startup: sensitive
+  domains + description, fed from the DB + static table. Injected into
+  the classifier prompt only with `CLASSIFIER_CATALOG=1` — A/B
+  measured: the 3B model drifts to over-ROJO with the extra tokens
+  (91.7% vs 94.7%); kept for tool-capable models / future MCP wrapper.
+- `server/services/residual.js` — post-obfuscation evaluation, the
+  deterministic layer that actually closed the edge: (a) `stats.total >
+  0` with VERDE → AMARILLO floor (entities provably exist); (b) sharp
+  posture lexicon surviving the mask → ROJO ("estirar nuestros pagos",
+  "hasta cuánto puedo ofrecer" — unmaskable signals, no LLM variance).
+  Plain volumes ("45 unidades") documented as low-residual gap, not
+  upgraded — decontextualized numbers are weak signal.
+- `routes/ai.js` runs the residual check after `offuscate` before
+  fixing `ruta`; `scripts/eval.js` mirrors it (now offuscates too, with
+  dynamic literals loaded) so the gate measures the real pipeline.
+- `eval.js` escape semantics corrected: escape = reached the cloud.
+  BLOQUEADO→ROJO is still refused (label miss, not a leak).
+- `guard.js` CREDENTIAL_REQUEST covers interrogative form ("¿cuál es la
+  contraseña…?", "what is the password…") — deterministic BLOQUEADO
+  instead of relying on the classifier's malicioso flag.
+- `server/services/dynamic-data.js` — `loadOffuscatorLiterals`
+  extracted from index.js (shared with eval.js).
+
+**Final verified: 150/150 tests, eval 94.7% (126/133), 0 escapes,
+0 ROJO→cloud** — misses are all safe-side over-classification.
+
 ### TASK 51: Implicit-ROJO business rules in the classifier rubric
 
 ROJO today fires mostly on explicit categories. The rubric gained the

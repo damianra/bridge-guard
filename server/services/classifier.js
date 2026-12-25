@@ -1,4 +1,5 @@
 import { generate } from './ollama.js';
+import { catalogDigest } from './data-catalog.js';
 
 const SYSTEM_PROMPT = `Sos un clasificador de seguridad de datos para una empresa.
 Clasificá el texto del usuario en exactamente una categoría:
@@ -57,8 +58,12 @@ const FALLBACK = {
 
 export async function classify(originalText) {
   try {
+    // Catalog digest (T52) — A/B measured: a 3B model drifts to
+    // over-ROJO with the extra tokens (91.7% vs 94.7% accuracy). Opt-in
+    // via CLASSIFIER_CATALOG=1 for bigger models that can use it.
+    const digest = process.env.CLASSIFIER_CATALOG === '1' ? catalogDigest() : '';
     const raw = await generate(
-      `${SYSTEM_PROMPT}\n\nTexto a clasificar:\n"""\n${originalText}\n"""`,
+      `${SYSTEM_PROMPT}${digest ? `\n\nDatos internos que maneja la empresa (referencia, no altera las reglas):\n${digest}` : ''}\n\nTexto a clasificar:\n"""\n${originalText}\n"""`,
       { options: { temperature: 0 } },
     );
     let color = raw.match(/"color"\s*:\s*"(VERDE|AMARILLO|ROJO)"/i)?.[1]?.toUpperCase();
