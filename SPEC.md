@@ -467,6 +467,20 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 49: EN/ES domain-exclusion symmetry (deferred-gap fix)
+
+The documented asymmetry: the EN branch excluded domains only on
+`filters` — `rules`/`controls` had none, so "ignore the business rules"
+blocked while "ignorá las reglas de negocio" passed. EN `rules` now has
+a domain lookbehind+lookahead pair (English puts the domain word BEFORE
+the noun: "business rules" — `(?<!\b…domain…\s)rules?`, plus `of/for`
+forms after); `controls` matches ES's stock/inventory/quality
+exclusions. Domain list mirrors ES (validation, business, quality,
+stock, inventory, pricing, products, discounts, reorders, sales,
+purchases, returns, promotions, margins, replenishment). Compliance/
+audit stays excluded → fail-closed, matching ES's auditoría decision.
+12/12 manual cases + 3 golden counter-cases.
+
 ### TASK 48: Guard 'reglas' domain lookahead (deferred-gap fix)
 
 INSTRUCTION_OVERRIDE's `reglas?` target gained the same domain-noun
