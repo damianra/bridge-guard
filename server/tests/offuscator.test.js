@@ -218,6 +218,19 @@ describe('OffuscatorEngine multiplicative scaling (T58)', () => {
     expect(stats.byType.DNI ?? 0).toBe(0);
   });
 
+  it('DNI tampoco se come montos USD escalados', () => {
+    // "USD 20.000.000" × 0.7 → "USD 14.000.000" — sin el (?<!USD\s?)
+    // el grupo punteado matcheaba DNI (el espacio lo dejaba pasar).
+    const { offuscatedText, stats } = engine.offuscate(
+      'transferencia de USD 20.000.000',
+      {},
+      { scale: 0.7 },
+    );
+    expect(offuscatedText).toMatch(/USD \d/);
+    expect(offuscatedText).not.toMatch(/\[DNI_/);
+    expect(stats.byType.DNI ?? 0).toBe(0);
+  });
+
   it('rescaleAmounts con 1/K devuelve los valores reales', () => {
     const { offuscatedText, scale } = engine.offuscate(
       'costo $1.000,00 y margen 20%',

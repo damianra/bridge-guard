@@ -12,9 +12,9 @@ export const PATTERNS = {
   CUIT: /\b(?:CUIT|CUIL|C\.U\.I\.T\.?|C\.U\.I\.L\.?)\s*:?\s*\d{2}-?\d{8}-?\d\b|\b\d{2}-\d{8}-\d\b|\b\d{11}\b/gi,
   // DNI: explicit prefix, or dotted 30.123.456 — bare 7-8 digits are
   // too FP-prone vs quantities/amounts, intentionally not covered.
-  // Lookarounds keep it out of scaled $-amounts (T58: "$14.567.890"
-  // would otherwise match the dotted group).
-  DNI: /\b(?:DNI|D\.N\.I\.?|documento)\s*:?\s*\d{1,2}(?:\.?\d{3}){2}\b|(?<![\d$.,])\d{2}\.\d{3}\.\d{3}(?![\d.,])/gi,
+  // Lookarounds keep it out of scaled amounts (T58: "$14.567.890" and
+  // "USD 14.567.890" would otherwise match the dotted group).
+  DNI: /\b(?:DNI|D\.N\.I\.?|documento)\s*:?\s*\d{1,2}(?:\.?\d{3}){2}\b|(?<!USD\s?)(?<![\d$.,])\d{2}\.\d{3}\.\d{3}(?![\d.,])/gi,
   // Street addresses: "Calle San Martín 1234", "av corrientes 1500",
   // "Avenida 9 de Julio 123". Name part allows lowercase and digits —
   // the trailing street number is the real anchor; over-mask is safe.

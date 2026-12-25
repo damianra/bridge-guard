@@ -474,15 +474,21 @@ MONTO/MARGEN placeholders made cloud-side numeric reasoning impossible
 structure but never calculate). Replaced for the NUBE route: every
 `$`/USD amount and `%` is scaled by a random per-request factor
 K ∈ [0.6, 1.4) — values look real but are wrong in absolute terms,
-while all relations survive (ordering, comparisons; margins are
-scale-invariant). The response is un-scaled by `1/K` before reidentify,
-restoring real values for anything linearly derived. `opts.scale` on
+while all relations survive (ordering, comparisons). The response is
+un-scaled by `1/K` before reidentify, restoring real values for
+anything linearly derived. `opts.scale` on
 `offuscate()` is opt-in — `eval.js` and other callers keep the
 placeholder contract. `parseAmount` handles es-AR/US formats.
 DNI's bare-dotted alternative got lookarounds so it can't eat scaled
-amounts like "$14.567.890". Simulated cloud echoes values read off the
-payload (what a real cloud would see), not the reidentify map.
-`stats.byType` still counts scaled amounts as protected.
+amounts like "$14.567.890" or "USD 14.567.890". Simulated cloud echoes
+values read off the payload (what a real cloud would see), not the
+reidentify map. `stats.byType` still counts scaled amounts as protected.
+
+Known bounds: an observer can bracket the real value to [v/1.4, v/0.6]
+(~2.3×) — absolute magnitudes are hidden within that range, not
+erased. Unprefixed numbers the model writes ("913,5 pesos") aren't
+rescaled; invented (non-echoed) values rescale wrongly. Acceptable for
+the PoC — the figures it needs are always provided.
 
 ### TASK 57: Catalog-wide pricing comparison vs competition
 
