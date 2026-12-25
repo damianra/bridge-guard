@@ -405,6 +405,14 @@ The history aside needs a bounded scrollable container: latest 20
 entries (already `ORDER BY created_at DESC LIMIT 20`), newest first,
 `max-h` + `overflow-y-auto` so the panel doesn't grow unbounded.
 
+### TASK 22: Local responder — general knowledge allowed
+
+`local-responder.js` instructs Qwen to answer "SOLO con datos internos",
+so ROJO prompts that are general questions get "no hay datos internos".
+Relax it: use injected internal data when relevant, otherwise answer
+with general knowledge — safe because the local model never leaves
+the machine; restricting it to internal data only buys nothing.
+
 ## 8. Acceptance Criteria
 
 ### Functional

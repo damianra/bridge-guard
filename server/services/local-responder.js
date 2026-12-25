@@ -25,8 +25,11 @@ function buildContextBlock(contexto = {}) {
 
 export async function respondLocally(originalText, contexto = {}) {
   const prompt = `Sos el asistente interno de compras de la empresa. Respondé en
-español, de forma breve y concreta (máximo 5 oraciones), usando SOLO los datos
-internos provistos abajo. Si los datos no alcanzan para responder, decilo.
+español, de forma breve y concreta (máximo 5 oraciones). Priorizá los datos
+internos provistos abajo siempre que guarden relación con la consulta — nombrá
+proveedores y costos reales cuando los tengas. Si la consulta es genérica y los
+datos no aplican, respondé igualmente con tu conocimiento (nunca digas que no
+hay datos).
 
 Datos internos:
 ${buildContextBlock(contexto)}
