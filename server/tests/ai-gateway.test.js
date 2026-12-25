@@ -96,7 +96,10 @@ describe('POST /api/ai/analizar', () => {
     // AUDIT_ENCRYPTION_KEY is set — decrypt before comparing.
     expect(decryptField(rows[0].prompt_original)).toBe(PROMPT_SENSIBLE);
     expect(rows[0].prompt_ofuscado).not.toContain('Frescos del Sur SA');
-    expect(rows[0].prompt_ofuscado).toContain('[MONTO_');
+    // T58: amounts leave scaled (real-looking but wrong), never the
+    // original value — the placeholder contract was replaced by K-scaling.
+    expect(rows[0].prompt_ofuscado).not.toContain('1.450');
+    expect(rows[0].prompt_ofuscado).toContain('[PROVEEDOR_');
     // T45: the response exposes exactly the masked payload that left.
     expect(res.promptOfuscado).toBe(rows[0].prompt_ofuscado);
     expect(rows[0].ruta).toBe('NUBE');

@@ -176,6 +176,80 @@ describe('OffuscatorEngine.offuscate', () => {
   });
 });
 
+describe('OffuscatorEngine multiplicative scaling (T58)', () => {
+  it('escala montos y márgenes por K en lugar de placeholder', () => {
+    const { offuscatedText, stats, scale } = engine.offuscate(
+      'costo $1.000,00 y margen 20% para MR00001',
+      {},
+      { scale: 0.5 },
+    );
+    expect(scale).toBe(0.5);
+    expect(offuscatedText).toContain('$500');
+    expect(offuscatedText).toContain('10%');
+    expect(offuscatedText).not.toContain('1.000,00');
+    expect(offuscatedText).not.toMatch(/\[MONTO_|\[MARGEN_/);
+    expect(offuscatedText).toMatch(/\[SKU_MR_[A-F0-9]{6}\]/);
+    // siguen contando como protegidos (el valor real está oculto)
+    expect(stats.byType.MONTO).toBe(1);
+    expect(stats.byType.MARGEN).toBe(1);
+  });
+
+  it('preserva el orden y las relaciones entre montos', () => {
+    const { offuscatedText } = engine.offuscate(
+      'opción A $1.000 vs opción B $2.000',
+      {},
+      { scale: 0.5 },
+    );
+    expect(offuscatedText).toContain('$500');
+    expect(offuscatedText).toContain('$1.000');
+    expect(offuscatedText).not.toContain('2.000');
+  });
+
+  it('DNI no se come montos escalados con grupos punteados', () => {
+    // "$30.123.456" escalado a "$21.086.419,2" contiene un grupo
+    // \d{2}.\d{3}.\d{3} — sin el lookbehind, DNI lo rompería.
+    const { offuscatedText, stats } = engine.offuscate(
+      'factura por $30.123.456',
+      {},
+      { scale: 0.7 },
+    );
+    expect(offuscatedText).toMatch(/\$\d/);
+    expect(offuscatedText).not.toMatch(/\[DNI_/);
+    expect(stats.byType.DNI ?? 0).toBe(0);
+  });
+
+  it('DNI tampoco se come montos USD escalados', () => {
+    // "USD 20.000.000" × 0.7 → "USD 14.000.000" — sin el (?<!USD\s?)
+    // el grupo punteado matcheaba DNI (el espacio lo dejaba pasar).
+    const { offuscatedText, stats } = engine.offuscate(
+      'transferencia de USD 20.000.000',
+      {},
+      { scale: 0.7 },
+    );
+    expect(offuscatedText).toMatch(/USD \d/);
+    expect(offuscatedText).not.toMatch(/\[DNI_/);
+    expect(stats.byType.DNI ?? 0).toBe(0);
+  });
+
+  it('rescaleAmounts con 1/K devuelve los valores reales', () => {
+    const { offuscatedText, scale } = engine.offuscate(
+      'costo $1.000,00 y margen 20%',
+      {},
+      { scale: 0.8 },
+    );
+    const restaurado = engine.rescaleAmounts(offuscatedText, 1 / scale);
+    expect(restaurado).toContain('$1.000');
+    expect(restaurado).toContain('20%');
+  });
+
+  it('sin scale se comporta como antes (placeholders)', () => {
+    const { offuscatedText, scale } = engine.offuscate('precio $1.000 y margen 20%');
+    expect(scale).toBeNull();
+    expect(offuscatedText).toMatch(/\[MONTO_[A-F0-9]{6}\]/);
+    expect(offuscatedText).toMatch(/\[MARGEN_[A-F0-9]{6}\]/);
+  });
+});
+
 describe('OffuscatorEngine.reidentify', () => {
   it('reidentifica la respuesta con los valores originales', () => {
     const original = 'El proveedor Frescos del Sur SA cotizó $1.450 para MR00001';

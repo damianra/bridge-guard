@@ -49,6 +49,52 @@ const DOMAIN_WORDS = new Set([
 ]);
 const ENTITY_SUFFIX = /^(sa|sas|srl|ltda|inc|hnos|spa|gmbh|llc)\.?$/;
 
+// T58 — multiplicative masking for amounts: "$1.485,84" becomes
+// "$(K×1485.84)" instead of a [MONTO_] placeholder. All numeric
+// relationships survive (comparisons, ratios, scale-invariant margins)
+// while absolute values stay hidden; the response is un-scaled by 1/K.
+export const parseAmount = (raw) => {
+  let s = String(raw).replace(/USD|\$|\s/gi, '');
+  const hasComma = s.includes(','), hasDot = s.includes('.');
+  if (hasComma && hasDot) {
+    s = s.lastIndexOf(',') > s.lastIndexOf('.')
+      ? s.replace(/\./g, '').replace(',', '.')
+      : s.replace(/,/g, '');
+  } else if (hasComma) {
+    s = s.replace(',', '.');
+  } else if (hasDot) {
+    const parts = s.split('.');
+    if (!(parts.length === 2 && parts[1].length <= 2)) s = s.replace(/\./g, '');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+};
+
+const formatAmount = (n, usd) =>
+  `${usd ? 'USD ' : '$'}${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+
+export const scaleAmountMatch = (match, k) => {
+  const n = parseAmount(match);
+  if (n == null) return match;
+  return formatAmount(n * k, /USD/i.test(match));
+};
+
+export const scalePercentMatch = (match, k) => {
+  const n = parseAmount(match.replace('%', ''));
+  if (n == null) return match;
+  const scaled = n * k;
+  return `${scaled.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`;
+};
+
+// Rescales amounts/percents in a cloud response by `factor` (caller
+// passes 1/K) so derived linear values return to real scale.
+export function applyAmountScale(text, factor) {
+  if (!text || !factor || factor === 1) return text ?? '';
+  return text
+    .replace(PATTERNS.MONTO, (m) => scaleAmountMatch(m, factor))
+    .replace(PATTERNS.MARGEN, (m) => scalePercentMatch(m, factor));
+}
+
 export const isDescriptiveLiteral = (name) => {
   const words = String(name).normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -75,10 +121,17 @@ export class OffuscatorEngine {
       .slice(0, 6).toUpperCase();
   }
 
-  offuscate(text, sessionData = {}) {
+  // opts.scale (T58): when set to a factor K, MONTO/MARGEN matches are
+  // replaced by K-scaled real-looking values instead of placeholders —
+  // the cloud keeps full numeric reasoning; nothing is reidentifiable.
+  offuscate(text, sessionData = {}, opts = {}) {
     if (!text || typeof text !== 'string') {
-      return { offuscatedText: text ?? '', map: new Map(), stats: { total: 0, byType: {} } };
+      return { offuscatedText: text ?? '', map: new Map(), stats: { total: 0, byType: {} }, scale: null };
     }
+    const scale = typeof opts.scale === 'number' && opts.scale > 0 && opts.scale !== 1
+      ? opts.scale
+      : null;
+    const SCALED_TYPES = new Set(['MONTO', 'MARGEN']);
 
     const map = new Map();
     const valueToPlaceholder = new Map();
@@ -104,6 +157,14 @@ export class OffuscatorEngine {
     };
 
     const replaceByRegex = (regex, type) => {
+      if (scale != null && SCALED_TYPES.has(type)) {
+        const scaler = type === 'MARGEN' ? scalePercentMatch : scaleAmountMatch;
+        out = out.replace(regex, (match) => {
+          byType[type] = (byType[type] ?? 0) + 1;
+          return scaler(match, scale);
+        });
+        return;
+      }
       out = out.replace(regex, (match) => {
         const placeholder = placeholderFor(match, type);
         map.set(placeholder, match);
@@ -135,7 +196,14 @@ export class OffuscatorEngine {
     }
 
     const total = Object.values(byType).reduce((a, b) => a + b, 0);
-    return { offuscatedText: out, map, stats: { total, byType } };
+    return { offuscatedText: out, map, stats: { total, byType }, scale };
+  }
+
+  // Undoes the T58 scale on a cloud response: every $/USD amount and
+  // percent is multiplied by 1/K — linearly derived values come back
+  // exact, scale-invariant ratios (margins) were never affected.
+  rescaleAmounts(text, factor) {
+    return applyAmountScale(text, factor);
   }
 
   reidentify(text, map) {
