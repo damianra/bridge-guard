@@ -24,6 +24,7 @@ const FALLBACK_RESPONSE = {
   stats: { totalProtected: 0, byType: {} },
   alertaFuga: false,
   urlProtocolo: '',
+  esFallback: true,
 };
 
 async function fetchAlternativas(sku) {
@@ -200,6 +201,7 @@ router.post('/analizar', async (req, res) => {
 
     let response;
     let urlProtocolo = '';
+    let simulado = false;
     let scan = { posibleFuga: false, coincidencias: [] };
     if (localOnly) {
       const alternativas = productoSeleccionado?.sku
@@ -213,6 +215,7 @@ router.post('/analizar', async (req, res) => {
     } else {
       const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado });
       urlProtocolo = out.urlProtocolo;
+      simulado = !!out.simulado;
       // Leak scan BEFORE reidentify: if the cloud echoed an original
       // value it only saw as a placeholder, flag it in the audit log.
       scan = offuscator.scanCloudResponse(out.response, map);
@@ -253,6 +256,7 @@ router.post('/analizar', async (req, res) => {
       offlineMode: !!offlineMode,
       analisis: analisis.tools,
       promptOfuscado,
+      simulado,
       tiempoMs,
     });
   } catch {

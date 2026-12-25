@@ -90,7 +90,7 @@ async function callSimulated(offuscatedText, map) {
       'general es documentar la decisión y escalarla al responsable del área ' +
       'si involucra condiciones comerciales nuevas.';
   }
-  return { response, urlProtocolo };
+  return { response, urlProtocolo, simulado: true };
 }
 
 export async function callCloudLLM(offuscatedText, map, context = {}) {
