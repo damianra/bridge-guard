@@ -224,7 +224,7 @@ router.post('/analizar', async (req, res) => {
     // AMARILLO), posture surviving the mask is unmaskable -> ROJO.
     const residuo = evaluarResiduo({ color, offuscatedText, stats, lang });
     const colorFinal = residuo.color;
-    const motivoFinal = residuo.motivoExtra ? `${motivo} (${residuo.motivoExtra})` : motivo;
+    const motivoFinal = stripMarkdown(residuo.motivoExtra ? `${motivo} (${residuo.motivoExtra})` : motivo);
     const localOnly = !!offlineMode || colorFinal === 'ROJO';
     const ruta = localOnly ? 'LOCAL' : 'NUBE';
     emit('decision', { color: colorFinal, ruta });
