@@ -116,6 +116,27 @@ describe('analysis tools — shape + aggregates sobre DB real', () => {
     expect(r.error).toMatch(/no existe/);
   });
 
+  it('comparativaCompetencia agrega el catálogo completo con márgenes', async () => {
+    const r = await runTool('comparativaCompetencia', { n: 8 });
+    expect(r.error).toBeUndefined();
+    const s = r.resumen;
+    expect(s.productos).toBeGreaterThan(0);
+    expect(s.sobre_mercado + s.bajo_mercado + s.alineados).toBe(s.productos);
+    expect(r.oportunidades_subir.length).toBeLessThanOrEqual(8);
+    // Oportunidades: margen a precio de mercado mejor que el actual,
+    // ordenadas por ganancia potencial descendente
+    let prev = Infinity;
+    for (const i of r.oportunidades_subir) {
+      expect(i.margen_mercado_pct).toBeGreaterThan(i.margen_pct);
+      expect(i.ganancia_potencial).toBeLessThanOrEqual(prev);
+      prev = i.ganancia_potencial;
+      expect(i.precio_venta).toBeLessThan(i.mercado_avg);
+    }
+    for (const i of r.presion_competitiva) {
+      expect(i.presion_pct).toBeGreaterThan(0);
+    }
+  });
+
   it('SKU inexistente devuelve error controlado, no throw', async () => {
     const r = await runTool('compararProveedores', { sku: 'NOEXISTE' });
     expect(r.error).toMatch(/no existe/);

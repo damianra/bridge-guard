@@ -93,6 +93,32 @@ const FORMATTERS = {
       .join(' | ');
     return `Competencia de ${r.producto.sku}: ${lista}.`;
   },
+  // Catalog-level aggregates — the report the LLM narrates for
+  // portfolio pricing questions (no SKU). Values already computed.
+  comparativaCompetencia: (r) => {
+    if (r.error) return r.error;
+    const s = r.resumen;
+    const item = (i) =>
+      `${i.sku} ${i.nombre}: nuestro ${money(i.precio_venta)} vs mercado ` +
+      `mín ${money(i.mercado_min)} / prom ${money(i.mercado_avg)} ` +
+      `(${i.cadenas} cadenas), ${i.unidades} uds vendidas`;
+    const subir = r.oportunidades_subir
+      .map(
+        (i) =>
+          `${item(i)} — margen actual ${i.margen_pct}% → ${i.margen_mercado_pct}% ` +
+          `al precio promedio de mercado, ganancia potencial ${money(i.ganancia_potencial)}`,
+      )
+      .join('; ');
+    const presion = r.presion_competitiva
+      .map((i) => `${item(i)} — margen ${i.margen_pct ?? 's/d'}%, estamos +${i.presion_pct}% sobre el promedio del mercado`)
+      .join('; ');
+    return `Posición de precios del catálogo (${s.productos} productos con datos de ` +
+      `competencia): índice promedio ${s.indice_promedio} (1.000 = a precio de ` +
+      `mercado); ${s.sobre_mercado} sobre mercado, ${s.bajo_mercado} bajo mercado, ` +
+      `${s.alineados} alineados. Oportunidades de subir precio/margen ` +
+      `(estamos baratos): ${subir || 'ninguna'}. Presión competitiva ` +
+      `(estamos caros vs el promedio del mercado): ${presion || 'ninguna'}.`;
+  },
   // Computed values + verdict — the LLM relays this report, never
   // recalculates. Verdict = lowest landed cost; suggested qty covers
   // max(EOQ, min-order units, ROP deficit).
@@ -150,7 +176,13 @@ function planTools(prompt, productoSku) {
     add('compararProveedores', { sku });
   if (/stock|faltante|repositor|reposici[óo]n|quiebre|shortage|out.of.stock/i.test(texto)) add('stockBajo');
   if (/\b[óo]rden(es)?\b|\bOC-\d|pendiente|aprobaci[óo]n|aprobar|orders?\b|pending|approv/i.test(texto)) add('ordenesPendientes');
-  if (/competencia|competidor|cadena|competitor|competition|chain/i.test(texto) && sku) add('preciosCompetencia', { sku });
+  // Pricing/competition questions: per-SKU when a product is known, the
+  // catalog-wide aggregate otherwise — and also alongside a SKU when the
+  // ask is portfolio-level (strategy, margins, "artículos").
+  const preciosAsk = /competencia|competidor|cadena|competitor|competition|chain|pricing|price|precio|ganancia|profit|margen|margin/i.test(texto);
+  if (preciosAsk && sku) add('preciosCompetencia', { sku });
+  const portfolioAsk = /estrategia|cat[áa]logo|art[íi]culos?|portfolio|strategy|ganancia|profit|margen|margin/i.test(texto);
+  if (preciosAsk && (!sku || portfolioAsk)) add('comparativaCompetencia', { n: 8 });
 
   return plan;
 }
