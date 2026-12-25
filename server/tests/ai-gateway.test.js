@@ -6,6 +6,7 @@ import { offuscator } from '../utils/offuscator/engine.js';
 import { poolLog, poolProductos, poolAuth } from '../config/db.js';
 import { firmarAccessToken } from '../models/auth.js';
 import metricsRouter from '../routes/metrics.js';
+import { decryptField } from '../utils/audit-crypto.js';
 
 let server;
 let base;
@@ -85,7 +86,9 @@ describe('POST /api/ai/analizar', () => {
     const { rows } = await poolLog.query(
       'SELECT * FROM consultas_log ORDER BY id DESC LIMIT 1',
     );
-    expect(rows[0].prompt_original).toBe(PROMPT_SENSIBLE);
+    // T35: prompt_original is AES-encrypted at rest (enc:v1:...) when
+    // AUDIT_ENCRYPTION_KEY is set — decrypt before comparing.
+    expect(decryptField(rows[0].prompt_original)).toBe(PROMPT_SENSIBLE);
     expect(rows[0].prompt_ofuscado).not.toContain('Frescos del Sur SA');
     expect(rows[0].prompt_ofuscado).toContain('[MONTO_');
     expect(rows[0].ruta).toBe('NUBE');

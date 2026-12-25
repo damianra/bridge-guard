@@ -5,7 +5,7 @@ import productosRouter from './routes/productos.js';
 import aiRouter from './routes/ai.js';
 import authRouter from './routes/auth.js';
 import metricsRouter from './routes/metrics.js';
-import { poolProductos, poolAuth } from './config/db.js';
+import { poolProductos, poolAuth, poolLog } from './config/db.js';
 import { offuscator } from './utils/offuscator/engine.js';
 
 const PORT = process.env.PORT ?? 4000;
@@ -60,7 +60,25 @@ async function loadDynamicData() {
   console.log(`[offuscator] ${proveedores.length} proveedores + ${empleados.length} literales de empleados`);
 }
 
+// Audit retention (T35): rows older than AUDIT_RETENTION_DAYS are
+// purged at startup and once a day — audit data is sensitive too.
+const RETENTION_DAYS = Number(process.env.AUDIT_RETENTION_DAYS ?? 90);
+async function purgeOldAuditRows() {
+  try {
+    const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000);
+    const { rowCount } = await poolLog.query(
+      'DELETE FROM consultas_log WHERE created_at < $1',
+      [cutoff],
+    );
+    if (rowCount) console.log(`[audit] ${rowCount} filas de consultas_log purgadas (> ${RETENTION_DAYS}d)`);
+  } catch (err) {
+    console.error('[audit] purge falló:', err.message);
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`BridgeGuard API en http://localhost:${PORT}`);
   loadDynamicData();
+  purgeOldAuditRows();
+  setInterval(purgeOldAuditRows, 24 * 60 * 60 * 1000).unref();
 });

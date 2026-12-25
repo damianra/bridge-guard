@@ -5,6 +5,7 @@ import { callCloudLLM } from '../services/cloud-llm.js';
 import { offuscator } from '../utils/offuscator/engine.js';
 import { detectThreat, sanitizePrompt } from '../utils/guard.js';
 import { poolProductos, poolLog } from '../config/db.js';
+import { encryptField, decryptField } from '../utils/audit-crypto.js';
 import { planContext } from '../services/context-planner.js';
 import { requireAuth } from '../middleware/auth.js';
 import { aiLimiter } from '../middleware/rate-limit.js';
@@ -49,7 +50,7 @@ async function persistLog(entry) {
         modo_offline, ruta, respuesta_final, tiempo_total_ms, user_id)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [
-      entry.promptOriginal,
+      encryptField(entry.promptOriginal),
       entry.promptOfuscado,
       entry.productoSku,
       entry.classification,
@@ -58,7 +59,7 @@ async function persistLog(entry) {
       JSON.stringify(entry.detallesProteccion),
       entry.modoOffline,
       entry.ruta,
-      entry.respuestaFinal,
+      encryptField(entry.respuestaFinal ?? ''),
       entry.tiempoMs,
       entry.userId ?? null,
     ],
@@ -221,7 +222,7 @@ router.get('/historial', async (req, res) => {
   try {
     const esAdmin = req.usuario.rol === 'ADMIN';
     const { rows } = await poolLog.query(
-      `SELECT id, created_at, LEFT(prompt_original, 100) AS prompt_preview,
+      `SELECT id, created_at, prompt_original,
               producto_sku, classification, motivo_clasificacion, ruta,
               total_protected, modo_offline, tiempo_total_ms
        FROM consultas_log
@@ -230,7 +231,13 @@ router.get('/historial', async (req, res) => {
        LIMIT $2`,
       [esAdmin ? null : req.usuario.id, limit],
     );
-    res.json({ historial: rows, fallback: rows.length === 0 });
+    // prompt_original may be AES-encrypted at rest (T35) — decrypt then
+    // truncate; never return the full raw prompt.
+    const historial = rows.map(({ prompt_original, ...r }) => ({
+      ...r,
+      prompt_preview: decryptField(prompt_original).slice(0, 100),
+    }));
+    res.json({ historial, fallback: rows.length === 0 });
   } catch {
     res.json({ historial: [], fallback: true });
   }
