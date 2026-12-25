@@ -31,6 +31,33 @@ const literalBoundary = (name) => {
   );
 };
 
+// Business-domain vocabulary: a literal composed ONLY of these words is
+// a department/role label ('Ventas Mayoristas', 'Agente de reposición'),
+// not a person's name — masking it would over-mask legitimate domain
+// text once multi-word matching went case-insensitive. Entity suffixes
+// (SA/SRL/...) always mark a real entity regardless.
+const DOMAIN_WORDS = new Set([
+  'ventas', 'venta', 'mayoristas', 'mayorista', 'minoristas', 'minorista',
+  'agente', 'agentes', 'de', 'del', 'la', 'el', 'los', 'las', 'y', 'e',
+  'para', 'por', 'en', 'a', 'con', 'sin',
+  'reposicion', 'deposito', 'stock', 'pedido', 'pedidos', 'orden', 'ordenes',
+  'comercial', 'administracion', 'gerencia', 'compras', 'proveeduria',
+  'logistica', 'almacen', 'sector', 'area', 'equipo', 'supervisor',
+  'supervisora', 'operario', 'operaria', 'cajero', 'cajera', 'encargado',
+  'encargada', 'turno', 'sucursal', 'cliente', 'clientes', 'proveedor',
+  'proveedores', 'producto', 'productos',
+]);
+const ENTITY_SUFFIX = /^(sa|sas|srl|ltda|inc|hnos|spa|gmbh|llc)\.?$/;
+
+export const isDescriptiveLiteral = (name) => {
+  const words = String(name).normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase().split(/[\s.]+/).filter(Boolean);
+  return words.length > 0
+    && words.every((w) => DOMAIN_WORDS.has(w))
+    && !words.some((w) => ENTITY_SUFFIX.test(w));
+};
+
 export class OffuscatorEngine {
   constructor() {
     this.proveedores = [];
@@ -38,8 +65,9 @@ export class OffuscatorEngine {
   }
 
   setDynamicData({ proveedores = [], usuarios = [] } = {}) {
-    this.proveedores = proveedores.filter(Boolean);
-    this.usuarios = [...new Set([...USUARIOS_COMUNES, ...usuarios])].filter(Boolean);
+    this.proveedores = proveedores.filter((p) => Boolean(p) && !isDescriptiveLiteral(p));
+    this.usuarios = [...new Set([...USUARIOS_COMUNES, ...usuarios])]
+      .filter((u) => Boolean(u) && !isDescriptiveLiteral(u));
   }
 
   _hash(value) {

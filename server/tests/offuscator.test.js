@@ -44,6 +44,18 @@ describe('OffuscatorEngine.offuscate', () => {
     expect(offuscatedText).not.toMatch(/\[(PROVEEDOR|USUARIO)_[A-F0-9]{6}\]/);
   });
 
+  it('literales descriptivos (labels de dominio) se excluyen — no enmascaran frases legítimas', () => {
+    engine.setDynamicData({
+      usuarios: ['Ventas Mayoristas', 'Agente de reposición'],
+    });
+    const { offuscatedText } = engine.offuscate(
+      'el agente de reposición subió stock en ventas mayoristas',
+    );
+    expect(offuscatedText).toContain('agente de reposición');
+    expect(offuscatedText).toContain('ventas mayoristas');
+    expect(offuscatedText).not.toMatch(/\[(PROVEEDOR|USUARIO)_[A-F0-9]{6}\]/);
+  });
+
   it('ofusca nombres de usuarios (lista común + dinámica)', () => {
     const { offuscatedText } = engine.offuscate(
       'Hola Damian, hablalo con María González',
