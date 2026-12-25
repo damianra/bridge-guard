@@ -486,7 +486,10 @@ inventory, price(s)/pricing, products, discounts, reorders, sales,
 purchases, returns, promotions, margins, replenishment). Compliance/
 audit are sensitive modifiers, not domains → fail-closed, matching
 ES's auditoría decision. 31/31 manual matrix, 13 unit cases,
-4 golden counter-cases.
+4 golden counter-cases. Known residual (pre-existing, all targets
+both languages): the `(\S+\W+){0,4}` verb→target window — "ignore
+both the security and safety rules" exceeds it and passes to the
+classifier (fail-soft bound; bump to {0,5} if real prompts hit it).
 
 ### TASK 48: Guard 'reglas' domain lookahead (deferred-gap fix)
 
