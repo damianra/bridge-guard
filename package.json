@@ -10,7 +10,8 @@
     "dev:api": "node --watch server/index.js",
     "build": "vite build",
     "preview": "vite preview",
-    "initdb": "node scripts/init-db.js"
+    "initdb": "node scripts/init-db.js",
+    "eval": "node scripts/eval.js"
   },
   "repository": {
     "type": "git",

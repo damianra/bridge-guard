@@ -153,6 +153,7 @@ Also worth trying:
 | `npm run api` / `npm run dev:api` | Express gateway (:4000) |
 | `npm run initdb` | Create `bridgeguard` DB + `consultas_log` (idempotent) |
 | `npm run test` | Vitest suite |
+| `npm run eval` | Golden-dataset eval vs real classifier — confusion matrix, ≥90% + zero-escape gate |
 | `npm run build` | Production build |
 
 ## Architecture
@@ -181,6 +182,6 @@ Also worth trying:
 - `/api/auth/login` has no per-IP rate limit — the per-account lockout
   mitigates targeted brute force but not distributed spraying
   (planned: T34 hardening).
-- The classifier is a single 3B model without `temperature=0` — the same
-  prompt can classify differently across runs; borderline prompts may
-  flip between colors.
+- The classifier is a single 3B model — `temperature=0` makes it
+  deterministic, but borderline prompts still sit near color boundaries
+  (3 semantic misses remain on the golden dataset; see `npm run eval`).
