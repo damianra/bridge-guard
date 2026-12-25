@@ -467,6 +467,29 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 31: PII coverage beyond catalogued literals (FASE 3)
+
+The offuscator only masked DB literals (supplier/contact names) +
+a small static list — Argentine PII in free text (CUIT, DNI, street
+addresses, employee names not in `proveedores.contacto`) leaked to the
+cloud. Compromise PoC+ (full NER microservice deferred — regexes cover
+the structured formats; unstructured person names remain a gap):
+
+- New PATTERNS: `CUIT` (`\d{2}-\d{8}-\d` and `CUIT/CUIL:` prefixed,
+  bare 11-digit), `DNI` (`DNI:` prefixed or `\d{2}.\d{3}.\d{3}` dotted),
+  `DOMICILIO` (calle/av/avenida/pasaje/boulevard/ruta + multi-word name
+  + number — name part allows lowercase/digits, e.g. "av corrientes
+  1500", "Av. 9 de Julio 123"), `CBU` (22-digit). `TELEFONO` also covers
+  bare 12-13-digit runs (5491155551234).
+- `loadDynamicData` also loads `usuarios.nombre` (employees) into the
+  USUARIO literal set: full name + capitalized parts ≥4 chars
+  (lowercase parts like "reposición" are domain words — skipped).
+  Each source degrades independently (auth-DB down ≠ suppliers unloaded).
+- Engine order changed: session → patterns → literals (was literals →
+  patterns) — "Martín" in USUARIOS_COMUNES broke "Calle San Martín 1234".
+- Accepted gap: unlisted person names without structured format still
+  pass (real NER needs GLiNER/spaCy — out of PoC scope).
+
 ### TASK 30: Guard false-positive pass guided by golden counter-cases (FASE 2)
 
 Post-golden review showed the T28 targets over-blocked legit phrasing

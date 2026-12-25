@@ -63,7 +63,14 @@ export class OffuscatorEngine {
       }
     }
 
-    // 2. Dynamic literals from the DB, longest first to avoid partial hits.
+    // 2. Regex patterns first — structured PII (a street address may
+    //    contain a name, e.g. "Calle San Martín") and they never contain
+    //    literal person/supplier names.
+    for (const [type, regex] of Object.entries(PATTERNS)) {
+      replaceByRegex(new RegExp(regex.source, regex.flags), type);
+    }
+
+    // 3. Dynamic literals from the DB, longest first to avoid partial hits.
     //    Unicode-aware boundaries: \b fails on names like "Álvarez".
     const literalBoundary = (name) =>
       new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`, 'gu');
@@ -72,11 +79,6 @@ export class OffuscatorEngine {
     }
     for (const usuario of [...this.usuarios].sort((a, b) => b.length - a.length)) {
       replaceByRegex(literalBoundary(usuario), 'USUARIO');
-    }
-
-    // 3. Regex patterns.
-    for (const [type, regex] of Object.entries(PATTERNS)) {
-      replaceByRegex(new RegExp(regex.source, regex.flags), type);
     }
 
     const total = Object.values(byType).reduce((a, b) => a + b, 0);
