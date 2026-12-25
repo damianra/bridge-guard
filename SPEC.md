@@ -467,6 +467,21 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 57: Catalog-wide pricing comparison vs competition
+
+Portfolio pricing questions ("de nuestros artículos vs la competencia,
+qué estrategia de precios") had no SKU → no tool fired → the LLM got
+zero data and answered generic advice. New `comparativaCompetencia`
+tool: per-product price index (our price / market avg over
+`v_precios_competencia_actual`), counts above/below/aligned (±5%),
+plus the two actionable lists — `oportunidades_subir` (below-market
+items ranked by `ganancia_potencial` = headroom$ × units sold, with
+`margen_pct` → `margen_mercado_pct` from the principal supplier cost)
+and `presion_competitiva` (most above the market average — average,
+not min: the min is outlier-prone in scraped data). Planner rule is
+bilingual and fires without a SKU; with a SKU + portfolio words both
+per-SKU and catalog tools run.
+
 ### TASK 56: Deterministic verdict in metricasRecompra
 
 Follow-up to T54: the 3B still recalculated and showed formulas. The

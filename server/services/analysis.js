@@ -228,6 +228,98 @@ async function preciosCompetencia({ sku }) {
   return { producto, competencia: rows };
 }
 
+// Catalog-wide pricing position vs competition — no SKU needed.
+// price index = our price / market average (>1 = we are expensive).
+// headroom = how far below the market average we are (raise-price room);
+// pressure = how far above the market average we are (defend-or-lower).
+async function comparativaCompetencia({ n }) {
+  const limite = clamp(n, 8);
+  const { rows } = await poolProductos.query(
+    // DISTINCT ON guards against duplicate principal-supplier rows.
+    `SELECT DISTINCT ON (p.id)
+            p.sku, p.nombre, p.categoria, p.precio_venta,
+            c.min_precio, c.avg_precio, c.cadenas,
+            pp.costo_unitario,
+            coalesce(v.unidades_total, 0)::int AS unidades
+     FROM productos p
+     JOIN (
+       SELECT producto_id, min(precio) AS min_precio,
+              avg(precio) AS avg_precio, count(*)::int AS cadenas
+       FROM v_precios_competencia_actual
+       WHERE precio IS NOT NULL
+       GROUP BY producto_id
+     ) c ON c.producto_id = p.id
+     LEFT JOIN producto_proveedor pp
+       ON pp.producto_id = p.id AND pp.es_principal = 1 AND pp.activo = 1
+     LEFT JOIN v_ventas_producto v ON v.producto_id = p.id
+     WHERE p.precio_venta > 0
+     ORDER BY p.id, pp.costo_unitario ASC`,
+  );
+  if (!rows.length) return { error: 'sin datos de competencia' };
+
+  const items = rows.map((r) => {
+    const indice = r.avg_precio > 0 ? r.precio_venta / r.avg_precio : null;
+    const headroomPct = r.avg_precio > 0
+      ? ((r.avg_precio - r.precio_venta) / r.precio_venta) * 100
+      : null;
+    // Pressure vs the market average — the min is outlier-prone in
+    // scraped data (a $49 "price" would claim +4000% pressure).
+    const presionPct = r.avg_precio > 0
+      ? ((r.precio_venta - r.avg_precio) / r.avg_precio) * 100
+      : null;
+    const margenPct = r.costo_unitario > 0
+      ? +(((r.precio_venta - r.costo_unitario) / r.precio_venta) * 100).toFixed(1)
+      : null;
+    // Margin we would keep if we priced at the market average — the
+    // real "is there profit to gain" datum: needs our supplier cost.
+    const margenMercadoPct = r.costo_unitario > 0 && r.avg_precio > 0
+      ? +(((r.avg_precio - r.costo_unitario) / r.avg_precio) * 100).toFixed(1)
+      : null;
+    // Extra profit captured by moving our price to the market average.
+    const gananciaPotencial = r.avg_precio > r.precio_venta
+      ? +((r.avg_precio - r.precio_venta) * r.unidades).toFixed(2)
+      : 0;
+    return {
+      sku: r.sku, nombre: r.nombre, categoria: r.categoria,
+      precio_venta: r.precio_venta, mercado_min: r.min_precio,
+      mercado_avg: +Number(r.avg_precio).toFixed(2), cadenas: r.cadenas,
+      unidades: r.unidades,
+      margen_pct: margenPct,
+      margen_mercado_pct: margenMercadoPct,
+      ganancia_potencial: gananciaPotencial,
+      indice: indice != null ? +indice.toFixed(3) : null,
+      headroom_pct: headroomPct != null ? +headroomPct.toFixed(1) : null,
+      presion_pct: presionPct != null ? +presionPct.toFixed(1) : null,
+    };
+  });
+
+  const caros = items.filter((i) => i.indice > 1.05);
+  const baratos = items.filter((i) => i.indice < 0.95);
+  const indicePromedio = items.reduce((a, i) => a + (i.indice ?? 1), 0) / items.length;
+
+  return {
+    resumen: {
+      productos: items.length,
+      indice_promedio: +indicePromedio.toFixed(3),
+      sobre_mercado: caros.length,
+      bajo_mercado: baratos.length,
+      alineados: items.length - caros.length - baratos.length,
+    },
+    // Raise-price candidates: below market AND margin improves if we
+    // reach it — ranked by the actual profit the move would capture.
+    oportunidades_subir: baratos
+      .filter((i) => i.margen_mercado_pct != null && i.margen_mercado_pct > i.margen_pct)
+      .sort((a, b) => b.ganancia_potencial - a.ganancia_potencial)
+      .slice(0, limite),
+    // defend-or-lower candidates: most above the market average
+    // (same ±5% band as the aligned count, for coherence)
+    presion_competitiva: items
+      .filter((i) => i.presion_pct > 5)
+      .sort((a, b) => b.presion_pct - a.presion_pct)
+      .slice(0, limite),
+  };
+}
+
 // Registry — the context planner (T26) introspects this.
 export const TOOLS = {
   ventasPorProducto: {
@@ -261,6 +353,10 @@ export const TOOLS = {
   metricasRecompra: {
     descripcion: 'Métricas determinísticas de recompra: velocidad, EOQ, SS, ROP, landed cost, margen',
     run: metricasRecompra,
+  },
+  comparativaCompetencia: {
+    descripcion: 'Posición de precios del catálogo vs competencia: índice, oportunidades y presión',
+    run: comparativaCompetencia,
   },
 };
 
