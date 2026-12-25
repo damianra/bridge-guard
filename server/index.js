@@ -4,6 +4,7 @@ import cors from 'cors';
 import productosRouter from './routes/productos.js';
 import aiRouter from './routes/ai.js';
 import authRouter from './routes/auth.js';
+import metricsRouter from './routes/metrics.js';
 import { poolProductos, poolAuth } from './config/db.js';
 import { offuscator } from './utils/offuscator/engine.js';
 
@@ -22,6 +23,7 @@ app.use(express.json());
 app.use('/api/auth', authRouter);
 app.use('/api/productos', productosRouter);
 app.use('/api/ai', aiRouter);
+app.use('/api/metrics', metricsRouter);
 
 async function loadDynamicData() {
   // Each source degrades independently — an auth-DB failure must not
