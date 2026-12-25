@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 import { login } from '../lib/auth.js';
+import { t, useLang } from '../lib/i18n.js';
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  useLang();
 
   const canSubmit = email.trim() !== '' && password !== '' && !loading;
 
@@ -18,8 +20,8 @@ export default function Login({ onLogin }) {
     try {
       const usuario = await login(email.trim(), password);
       onLogin(usuario);
-    } catch (err) {
-      setError(err.message || 'No se pudo iniciar sesión');
+    } catch {
+      setError(t('login.error'));
       setLoading(false);
     }
   };
@@ -36,7 +38,7 @@ export default function Login({ onLogin }) {
             <h1 className="text-xl font-bold tracking-tight text-stone-900">
               BridgeGuard
             </h1>
-            <p className="text-xs text-stone-500">Gateway de IA híbrida</p>
+            <p className="text-xs text-stone-500">{t('login.tagline')}</p>
           </div>
         </div>
 
@@ -52,7 +54,7 @@ export default function Login({ onLogin }) {
         />
 
         <label className="block text-xs font-medium text-stone-600 mb-1">
-          Contraseña
+          {t('login.password')}
         </label>
         <input
           type="password"
@@ -74,7 +76,7 @@ export default function Login({ onLogin }) {
           className="w-full rounded-lg bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          Ingresar
+          {t('login.submit')}
         </button>
       </form>
     </div>

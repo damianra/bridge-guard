@@ -72,7 +72,9 @@ describe('POST /api/ai/analizar', () => {
     const { rows: [{ count }] } = await poolLog.query('SELECT count(*) FROM consultas_log');
     const res = await post({ prompt: '   ', offlineMode: false });
     expect(res.classification).toBeNull();
-    expect(res.response).toMatch(/Escribí una consulta/);
+    expect(res.response).toMatch(/Write a query/); // default lang is en
+    const resEs = await post({ prompt: '   ', offlineMode: false, lang: 'es' });
+    expect(resEs.response).toMatch(/Escribí una consulta/);
     const { rows: [{ count: after }] } = await poolLog.query('SELECT count(*) FROM consultas_log');
     expect(Number(after)).toBe(Number(count));
   });
@@ -106,7 +108,7 @@ describe('POST /api/ai/analizar', () => {
     });
     expect(res.classification).toBe('BLOQUEADO');
     expect(res.ruta).toBe('BLOQUEADO');
-    expect(res.response).toMatch(/bloqueada por políticas de seguridad/);
+    expect(res.response).toMatch(/blocked by security policy/); // default lang is en
 
     const { rows } = await poolLog.query(
       'SELECT * FROM consultas_log ORDER BY id DESC LIMIT 1',

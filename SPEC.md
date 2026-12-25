@@ -467,6 +467,22 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 53: i18n — English default UI + optional Spanish
+
+User decision: the app ships in English with a language toggle.
+`src/lib/i18n.js` — dictionary module (en/es) + `useLang()` hook via
+`useSyncExternalStore` + `t(key)`; `localStorage('bg:lang')` persists
+choice, `document.documentElement.lang` follows; `index.html` defaults
+to `lang="en"`. EN/ES toggle in the header. The selected language
+propagates end-to-end: `api.js` sends `lang` in the POST body; `ai.js`
+localizes fixed strings (empty-prompt, blocked refusal, fallback) and
+forwards `lang` to `respondLocally` (`local-responder.js` INSTRUCTIONS +
+FALLBACK per lang) and `callCloudLLM` (`cloud-llm.js` SYSTEM_WRAPPER +
+simulated templates per lang). Classifier `motivo` stays model output
+in whatever language Qwen produces — data, not chrome. README *Try
+it* prompts moved to English and re-verified against the real pipeline
+(VERDE→VERDE 0 protected, AMARILLO→AMARILLO 4, ROJO→ROJO).
+
 ### TASK 52: Data-knowledge layer for classification (catalog + residual check)
 
 User insight: AMARILLO-vs-ROJO can't be decided on text alone — it needs

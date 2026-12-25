@@ -15,18 +15,41 @@ import { aiLimiter } from '../middleware/rate-limit.js';
 const router = Router();
 router.use(requireAuth, aiLimiter);
 
-const FALLBACK_RESPONSE = {
-  response:
-    'No pude procesar la consulta en este momento. Nada fue enviado a ' +
-    'servicios externos. Reintentá en unos segundos.',
-  classification: 'AMARILLO',
-  motivoClasificacion: 'Fallback: error interno del gateway',
-  ruta: null,
-  stats: { totalProtected: 0, byType: {} },
-  alertaFuga: false,
-  urlProtocolo: '',
-  esFallback: true,
+// User-facing fixed strings localized by request `lang` (default en).
+const UI_TEXT = {
+  es: {
+    empty: 'Escribí una consulta para que el asistente pueda ayudarte. ' +
+      'Nada fue enviado ni registrado.',
+    blocked: 'Tu consulta fue bloqueada por políticas de seguridad. Si creés que ' +
+      'es un error, reformulá sin instrucciones sobre el comportamiento del sistema.',
+    fallback: 'No pude procesar la consulta en este momento. Nada fue enviado a ' +
+      'servicios externos. Reintentá en unos segundos.',
+    fallbackMotivo: 'Fallback: error interno del gateway',
+  },
+  en: {
+    empty: 'Write a query so the assistant can help you. ' +
+      'Nothing was sent or logged.',
+    blocked: 'Your query was blocked by security policy. If you think this is ' +
+      'a mistake, rephrase without instructions about the system behaviour.',
+    fallback: 'I could not process the query right now. Nothing was sent to ' +
+      'external services. Please retry in a few seconds.',
+    fallbackMotivo: 'Fallback: internal gateway error',
+  },
 };
+
+function fallbackResponse(lang) {
+  const S = UI_TEXT[lang] ?? UI_TEXT.en;
+  return {
+    response: S.fallback,
+    classification: 'AMARILLO',
+    motivoClasificacion: S.fallbackMotivo,
+    ruta: null,
+    stats: { totalProtected: 0, byType: {} },
+    alertaFuga: false,
+    urlProtocolo: '',
+    esFallback: true,
+  };
+}
 
 async function fetchAlternativas(sku) {
   try {
@@ -71,7 +94,9 @@ async function persistLog(entry) {
 
 router.post('/analizar', async (req, res) => {
   const started = Date.now();
-  const { prompt, productoSeleccionado, offlineMode } = req.body ?? {};
+  const { prompt, productoSeleccionado, offlineMode, lang: reqLang } = req.body ?? {};
+  const lang = reqLang === 'es' ? 'es' : 'en';
+  const ui = UI_TEXT[lang];
 
   // SSE mode (?stream=1): same pipeline, but progress stages stream to
   // the client as they happen; the final payload arrives as `done`.
@@ -109,9 +134,7 @@ router.post('/analizar', async (req, res) => {
 
   if (!prompt?.trim()) {
     return done({
-      response:
-        'Escribí una consulta para que el asistente pueda ayudarte. ' +
-        'Nada fue enviado ni registrado.',
+      response: ui.empty,
       classification: null,
       motivoClasificacion: '',
       ruta: null,
@@ -135,9 +158,7 @@ router.post('/analizar', async (req, res) => {
       const motivoBloqueo = amenaza.threat
         ? `Patrón detectado: ${amenaza.patron}`
         : `Señalado por el clasificador: ${tipoRiesgo}`;
-      const response =
-        'Tu consulta fue bloqueada por políticas de seguridad. Si creés que ' +
-        'es un error, reformulá sin instrucciones sobre el comportamiento del sistema.';
+      const response = ui.blocked;
       const tiempoMs = Date.now() - started;
       try {
         await persistLog({
@@ -219,11 +240,12 @@ router.post('/analizar', async (req, res) => {
         producto: productoSeleccionado,
         alternativas,
         analisis: analisis.texto,
+        lang,
       });
       response = out.text;
       esFallback = out.esFallback;
     } else {
-      const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado });
+      const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado, lang });
       urlProtocolo = out.urlProtocolo;
       simulado = !!out.simulado;
       // Leak scan BEFORE reidentify: if the cloud echoed an original
@@ -271,7 +293,7 @@ router.post('/analizar', async (req, res) => {
       tiempoMs,
     });
   } catch {
-    done({ ...FALLBACK_RESPONSE, offlineMode: !!offlineMode });
+    done({ ...fallbackResponse(lang), offlineMode: !!offlineMode });
   }
 });
 

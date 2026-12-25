@@ -37,7 +37,7 @@ export async function login(email, password) {
     body: JSON.stringify({ email, password }),
     credentials: 'same-origin',
   });
-  if (!res.ok) throw new Error('credenciales inválidas');
+  if (!res.ok) throw new Error('login failed');
   const data = await res.json();
   accessToken = data.access_token;
   return data.usuario;

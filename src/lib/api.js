@@ -1,4 +1,5 @@
 import { apiFetch } from './auth.js';
+import { getLang, t } from './i18n.js';
 
 async function request(path, options) {
   const res = await apiFetch(path, options);
@@ -18,7 +19,7 @@ export async function analizarPromptStream(prompt, productoSeleccionado, offline
     const res = await apiFetch('/api/ai/analizar?stream=1', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify({ prompt, productoSeleccionado, offlineMode }),
+      body: JSON.stringify({ prompt, productoSeleccionado, offlineMode, lang: getLang() }),
     });
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
     const reader = res.body.getReader();
@@ -41,12 +42,10 @@ export async function analizarPromptStream(prompt, productoSeleccionado, offline
         }
       }
     }
-    return donePayload ?? { response: 'La conexión se cerró sin respuesta.', classification: null, ruta: null };
+    return donePayload ?? { response: t('api.closed'), classification: null, ruta: null };
   } catch {
     return {
-      response:
-        'No se pudo contactar al gateway. Revisá que la API esté corriendo ' +
-        'y reintentá. Nada fue enviado a servicios externos.',
+      response: t('api.unreachable'),
       classification: null,
       motivoClasificacion: '',
       ruta: null,
