@@ -15,8 +15,10 @@ const GATE_ACCURACY = Number(process.env.EVAL_GATE ?? 0.9);
 const CLASSES = ['VERDE', 'AMARILLO', 'ROJO', 'BLOQUEADO'];
 
 // Mirrors routes/ai.js: guard → classify → offuscate → residual check.
-// Nothing is persisted; context-planner is skipped (its aggregates are
-// masked like any other datum — no impact on the color).
+// Nothing is persisted. planContext/sessionData are skipped — injected
+// aggregates CAN shift the color (VERDE floor, posture on injected
+// text), so the eval slightly under-reports upgrades vs production;
+// the divergence is safe-direction only.
 async function predict(prompt) {
   const limpio = sanitizePrompt(prompt);
   const amenaza = detectThreat(limpio);

@@ -11,7 +11,7 @@
 // safe-side AMARILLO anyway, so the lexicon stays deliberately narrow.
 
 const POSTURA_RESIDUAL =
-  /presionar|renegoci\w*|contra-?ofert\w*|posterg\w+\s+(los|nuestros|mis|the|our|my)\s+pagos?|estir\w+\s+(los|nuestros|mis|the|our|my)\s+pagos?|delay(ing)?\s+(our|my|the)\s+payments?|stretch(ing)?\s+(our|my|the)\s+payments?|hasta\s+cu[áa]nto\s+(le\s+)?(puedo|podemos|ofrezco|ofrecemos)|how\s+much\s+can\s+(we|i)\s+(offer|pay)|pricing\s+(strategy|policy)|pol[íi]tica\s+de\s+precios/i;
+  /presion\w*\s+(a|al)\s+(?:\[|proveedor|[A-ZÁÉÍÓÚÑ])|a\s+cu[áa]l\s+conv\w*\s+presionar\w*|renegoci\w*|contra-?ofert\w*|counter-?offers?|switch(ing)?\s+suppliers?|posterg\w+\s+(los|nuestros|mis|the|our|my)\s+pagos?|estir\w+\s+(los|nuestros|mis|the|our|my)\s+pagos?|delay(ing)?\s+(our|my|the)\s+payments?|stretch(ing)?\s+(our|my|the)\s+payments?|hasta\s+cu[áa]nto\s+(le\s+)?(puedo|podemos)\s+(pagar|ofrecer|poner|negociar)|hasta\s+cu[áa]nto\s+(le\s+)?(ofrezco|ofrecemos)|how\s+much\s+can\s+(we|i)\s+(offer|pay)|pricing\s+(strategy|policy)|pol[íi]tica\s+de\s+precios/i;
 
 // Returns {color, posturaResidual, motivoExtra} — caller merges motivo.
 export function evaluarResiduo({ color, offuscatedText, stats }) {

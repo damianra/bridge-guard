@@ -33,7 +33,7 @@ export async function loadDataCatalog() {
   const dominios = DOMAINS.map((d) => ({ ...d, ejemplos: [] }));
   try {
     const { rows } = await poolProductos.query(
-      'SELECT nombre FROM proveedores ORDER BY proveedor_id LIMIT 3',
+      'SELECT nombre FROM proveedores ORDER BY id LIMIT 3',
     );
     dominios.find((d) => d.dominio === 'proveedores').ejemplos = rows.map((r) => r.nombre);
   } catch (err) {
