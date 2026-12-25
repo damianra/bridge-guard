@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 32: Cloud-response leak scan before re-identify (FASE 3)
+
+The cloud could echo a real sensitive value it "guessed" (or that
+leaked through a masking gap) — before `reidentify`, the response is
+scanned for literal occurrences of `map.values()`. A hit sets
+`detalles_proteccion.posible_fuga` in consultas_log (audit flag for
+T33 metrics) and `alertaFuga` in the API response; the value itself is
+the user's own data, so re-identify still runs (flag-only, no redact).
+
 ### TASK 31: PII coverage beyond catalogued literals (FASE 3)
 
 The offuscator only masked DB literals (supplier/contact names) +

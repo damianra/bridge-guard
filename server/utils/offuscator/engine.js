@@ -97,6 +97,17 @@ export class OffuscatorEngine {
   placeholdersIn(text) {
     return [...new Set([...text.matchAll(/\[[A-Z_]+_[A-F0-9]{6}\]/g)].map((m) => m[0]))];
   }
+
+  // T32: detect the cloud echoing an original sensitive value — the value
+  // should be unknown to it (it only saw placeholders). Runs BEFORE
+  // reidentify so real placeholders can't produce false hits.
+  scanCloudResponse(response, map) {
+    if (!response || !map?.size) return { posibleFuga: false, coincidencias: [] };
+    const coincidencias = [...map.values()]
+      .map((v) => String(v))
+      .filter((v) => v.length >= 3 && response.includes(v));
+    return { posibleFuga: coincidencias.length > 0, coincidencias };
+  }
 }
 
 export const offuscator = new OffuscatorEngine();

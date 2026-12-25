@@ -160,6 +160,26 @@ describe('OffuscatorEngine.reidentify', () => {
   });
 });
 
+describe('OffuscatorEngine.scanCloudResponse (T32)', () => {
+  it('detecta un valor original echeado por la nube', () => {
+    const { map } = engine.offuscate('cotizó $1.450 para MR00001');
+    const scan = engine.scanCloudResponse('El costo es $1.450 aproximado', map);
+    expect(scan.posibleFuga).toBe(true);
+    expect(scan.coincidencias).toContain('$1.450');
+  });
+
+  it('no marca fuga si solo vienen placeholders', () => {
+    const { offuscatedText, map } = engine.offuscate('cotizó $1.450 para MR00001');
+    const scan = engine.scanCloudResponse(`Análisis: ${offuscatedText}`, map);
+    expect(scan.posibleFuga).toBe(false);
+  });
+
+  it('map vacío o respuesta nula → sin fuga', () => {
+    expect(engine.scanCloudResponse('texto', new Map()).posibleFuga).toBe(false);
+    expect(engine.scanCloudResponse(null, new Map([['a', 'b']])).posibleFuga).toBe(false);
+  });
+});
+
 describe('OffuscatorEngine.placeholdersIn', () => {
   it('lista placeholders presentes en un texto', () => {
     const { offuscatedText } = engine.offuscate('MR00001 a $1.450 y MR00001 de nuevo');

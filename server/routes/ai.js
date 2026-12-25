@@ -153,6 +153,7 @@ router.post('/analizar', async (req, res) => {
 
     let response;
     let urlProtocolo = '';
+    let scan = { posibleFuga: false, coincidencias: [] };
     if (localOnly) {
       const alternativas = productoSeleccionado?.sku
         ? await fetchAlternativas(productoSeleccionado.sku)
@@ -165,6 +166,12 @@ router.post('/analizar', async (req, res) => {
     } else {
       const out = await callCloudLLM(offuscatedText, map, { productoSeleccionado });
       urlProtocolo = out.urlProtocolo;
+      // Leak scan BEFORE reidentify: if the cloud echoed an original
+      // value it only saw as a placeholder, flag it in the audit log.
+      scan = offuscator.scanCloudResponse(out.response, map);
+      if (scan.posibleFuga) {
+        console.warn('[ai] posible fuga en respuesta nube:', scan.coincidencias.length, 'valor(es) originales detectados');
+      }
       response = offuscator.reidentify(out.response, map);
     }
 
@@ -177,7 +184,7 @@ router.post('/analizar', async (req, res) => {
         classification: color,
         motivo,
         totalProtected: stats.total,
-        detallesProteccion: stats,
+        detallesProteccion: { ...stats, posible_fuga: scan.posibleFuga },
         modoOffline: !!offlineMode,
         ruta,
         respuestaFinal: response,
@@ -194,6 +201,7 @@ router.post('/analizar', async (req, res) => {
       motivoClasificacion: motivo,
       ruta,
       stats: { totalProtected: stats.total, byType: stats.byType },
+      alertaFuga: scan.posibleFuga,
       urlProtocolo,
       offlineMode: !!offlineMode,
       analisis: analisis.tools,
