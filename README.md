@@ -177,11 +177,13 @@ Also worth trying:
   template fallback, which also kicks in on CLI error/timeout). The
   no-tools restriction is prompt-level, not enforced sandboxing.
 - Ollama serializes generations by default (`OLLAMA_NUM_PARALLEL` to scale).
-- `prompt_original` is stored in `consultas_log` for internal audit; the
-  history API truncates it to 100 chars.
-- `/api/auth/login` has no per-IP rate limit — the per-account lockout
-  mitigates targeted brute force but not distributed spraying
-  (planned: T34 hardening).
+- `prompt_original` and `respuesta_final` are AES-256-GCM encrypted at
+  rest in `consultas_log` when `AUDIT_ENCRYPTION_KEY` is set (plaintext
+  without it — dev only); rows older than `AUDIT_RETENTION_DAYS` (90)
+  are purged daily; the history API truncates prompts to 100 chars.
+- Rate limiting: 20 failed logins / 15 min per IP, 120 refreshes /
+  15 min, 60 AI requests / min per IP (in-memory store — reset on
+  restart, single-node only).
 - The classifier is a single 3B model — `temperature=0` makes it
   deterministic, but borderline prompts still sit near color boundaries
   (3 semantic misses remain on the golden dataset; see `npm run eval`).

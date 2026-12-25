@@ -467,6 +467,18 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 35: Audit retention + at-rest encryption (FASE 4)
+
+`consultas_log` holds raw prompts and re-identified responses — it IS
+sensitive data. `server/utils/audit-crypto.js` AES-256-GCM encrypts
+`prompt_original` and `respuesta_final` at write (`enc:v1:iv:tag:ct`,
+random IV per row); `historial` decrypts in JS before truncating to 100
+chars (was SQL `LEFT()`). `AUDIT_ENCRYPTION_KEY` unset → plaintext
+passthrough (dev default, warns at startup); legacy plaintext rows
+decrypt as passthrough. Retention: `AUDIT_RETENTION_DAYS` (default 90)
+— `DELETE FROM consultas_log WHERE created_at < cutoff` runs at startup
+and every 24h via unref'd interval.
+
 ### TASK 34: Rate limiting (FASE 4)
 
 `express-rate-limit` (v7): `loginLimiter` on `/api/auth/login` (20
