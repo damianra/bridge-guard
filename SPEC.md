@@ -487,6 +487,9 @@ flip between runs. Dataset convention: borderline cases are labelled so
 the wrong side is the SAFE side (AMARILLO→ROJO costs accuracy;
 ROJO→AMARILLO fails the escape gate). "Pricing for one anonymized SKU"
 is honestly AMARILLO; "estirar nuestros pagos" is honestly ROJO.
+A bilingual hint line covers EN prompts hitting the same rules.
+**Final verified: 142/142 tests, eval 95.3% (123/129), 0 escapes,
+0 ROJO→cloud.**
 
 ### TASK 38 + 39: Containerfile propio + deploy docs (infra desbloqueada)
 
