@@ -13,7 +13,7 @@ import {
   rotarRefresh,
 } from '../models/auth.js';
 import { requireAuth } from '../middleware/auth.js';
-import { loginLimiter } from '../middleware/rate-limit.js';
+import { loginLimiter, refreshLimiter } from '../middleware/rate-limit.js';
 
 const router = Router();
 
@@ -78,7 +78,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 // POST /api/auth/refresh — cookie refresh + X-CSRF-Token → par rotado.
-router.post('/refresh', async (req, res) => {
+router.post('/refresh', refreshLimiter, async (req, res) => {
   try {
     const { usuario, refresh: nuevo, csrf } = await rotarRefresh(
       leerCookie(req, COOKIE_REFRESH),

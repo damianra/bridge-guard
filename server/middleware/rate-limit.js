@@ -15,6 +15,16 @@ export const loginLimiter = rateLimit({
   handler: json429('Demasiados intentos de login. Probá de nuevo en unos minutos.'),
 });
 
+// Refresh: lax cap against token-spray DoS — invalid attempts are cheap
+// (one query + 401) but unbounded floods shouldn't be free.
+export const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: json429('Demasiadas solicitudes de refresh. Probá de nuevo en unos minutos.'),
+});
+
 // AI endpoints: LLM calls are expensive (Ollama CPU + Devin spawn).
 // 60/min per IP is generous for interactive use, caps bursts/abuse.
 export const aiLimiter = rateLimit({
