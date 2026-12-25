@@ -467,6 +467,20 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 43: SSE progress streaming (FASE 6)
+
+`POST /api/ai/analizar?stream=1` streams pipeline stages as SSE
+(`text/event-stream`): `analizando` → `decision {color,ruta}` →
+`contexto {tools}` → `protegiendo {protegidos}` → `enviando_nube` /
+`respondiendo_local` → `done` {full JSON payload, same shape as the
+non-stream response}. Stage events carry labels/counts only — never
+prompt content. Without `?stream=1` the endpoint is unchanged.
+`analizarPromptStream` in api.js reads the stream (apiFetch for auth +
+refresh-retry); Analyzer shows a live stage line while processing.
+No token-level streaming: reidentify needs the complete cloud response
+and the local responder's placeholders can span chunk boundaries —
+deliberately stage-level only.
+
 ### TASK 44: Historial filter + pagination UI (FASE 6)
 
 `/api/ai/historial` gained `offset` + `classification` (allowlist
