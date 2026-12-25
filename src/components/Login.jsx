@@ -43,7 +43,7 @@ export default function Login({ onLogin }) {
         </div>
 
         <label className="block text-xs font-medium text-stone-600 mb-1">
-          Email
+          {t('login.email')}
         </label>
         <input
           type="email"

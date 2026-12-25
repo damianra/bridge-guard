@@ -25,6 +25,8 @@ const UI_TEXT = {
     fallback: 'No pude procesar la consulta en este momento. Nada fue enviado a ' +
       'servicios externos. Reintentá en unos segundos.',
     fallbackMotivo: 'Fallback: error interno del gateway',
+    blockedPatron: 'Patrón detectado',
+    blockedClassifier: 'Señalado por el clasificador',
   },
   en: {
     empty: 'Write a query so the assistant can help you. ' +
@@ -34,6 +36,8 @@ const UI_TEXT = {
     fallback: 'I could not process the query right now. Nothing was sent to ' +
       'external services. Please retry in a few seconds.',
     fallbackMotivo: 'Fallback: internal gateway error',
+    blockedPatron: 'Pattern detected',
+    blockedClassifier: 'Flagged by the classifier',
   },
 };
 
@@ -152,12 +156,12 @@ router.post('/analizar', async (req, res) => {
     const promptLimpio = sanitizePrompt(prompt);
     const { color, motivo, malicioso, tipoRiesgo } = amenaza.threat
       ? { color: 'BLOQUEADO', motivo: '', malicioso: true, tipoRiesgo: amenaza.patron }
-      : await classify(promptLimpio);
+      : await classify(promptLimpio, lang);
 
     if (malicioso) {
       const motivoBloqueo = amenaza.threat
-        ? `Patrón detectado: ${amenaza.patron}`
-        : `Señalado por el clasificador: ${tipoRiesgo}`;
+        ? `${ui.blockedPatron}: ${amenaza.patron}`
+        : `${ui.blockedClassifier}: ${tipoRiesgo}`;
       const response = ui.blocked;
       const tiempoMs = Date.now() - started;
       try {
@@ -217,7 +221,7 @@ router.post('/analizar', async (req, res) => {
     // Residual evaluation (T52): decide on what the cloud would ACTUALLY
     // receive — masked entities prove data exists (VERDE floor ->
     // AMARILLO), posture surviving the mask is unmaskable -> ROJO.
-    const residuo = evaluarResiduo({ color, offuscatedText, stats });
+    const residuo = evaluarResiduo({ color, offuscatedText, stats, lang });
     const colorFinal = residuo.color;
     const motivoFinal = residuo.motivoExtra ? `${motivo} (${residuo.motivoExtra})` : motivo;
     const localOnly = !!offlineMode || colorFinal === 'ROJO';

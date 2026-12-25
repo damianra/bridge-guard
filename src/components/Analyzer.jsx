@@ -251,7 +251,9 @@ export default function Analyzer() {
                 <div className="flex items-center gap-2 mb-1">
                   <SemaforoIndicator color={h.classification} />
                   <span className="text-stone-400 ml-auto">
-                    {h.ruta ? t(`stage.route.${h.ruta.toLowerCase()}`) : '—'} · {h.tiempo_total_ms ?? '?'}ms
+                    {['NUBE', 'LOCAL', 'BLOQUEADO'].includes(h.ruta)
+                      ? t(`stage.route.${h.ruta.toLowerCase()}`)
+                      : (h.ruta ?? '—')} · {h.tiempo_total_ms ?? '?'}ms
                   </span>
                 </div>
                 <p className="text-stone-600 line-clamp-2">{h.prompt_preview}</p>

@@ -25,7 +25,7 @@ export default function SemaforoIndicator({ color, ruta }) {
     <div className="flex items-center gap-2">
       <span className={`w-3 h-3 rounded-full ${c.dot}`} />
       <span className={`text-sm font-semibold ${c.text}`}>{t(c.key)}</span>
-      {ruta && (
+      {['LOCAL', 'NUBE'].includes(ruta) && (
         <span className="text-xs text-stone-500 border border-stone-200 rounded-full px-2 py-0.5">
           {t(ruta === 'LOCAL' ? 'semaforo.local' : 'semaforo.nube')}
         </span>

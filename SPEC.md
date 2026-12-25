@@ -475,11 +475,15 @@ User decision: the app ships in English with a language toggle.
 choice, `document.documentElement.lang` follows; `index.html` defaults
 to `lang="en"`. EN/ES toggle in the header. The selected language
 propagates end-to-end: `api.js` sends `lang` in the POST body; `ai.js`
-localizes fixed strings (empty-prompt, blocked refusal, fallback) and
-forwards `lang` to `respondLocally` (`local-responder.js` INSTRUCTIONS +
-FALLBACK per lang) and `callCloudLLM` (`cloud-llm.js` SYSTEM_WRAPPER +
-simulated templates per lang). Classifier `motivo` stays model output
-in whatever language Qwen produces — data, not chrome. README *Try
+localizes fixed strings (empty-prompt, blocked refusal + motivo,
+fallback) and forwards `lang` to `respondLocally` (`local-responder.js`
+INSTRUCTIONS + FALLBACK per lang), `callCloudLLM` (`cloud-llm.js`
+SYSTEM_WRAPPER + simulated templates per lang), `classify` (fallback
+motivo only) and `evaluarResiduo` (motivoExtra per lang). The
+classifier's model-produced `motivo` stays whatever language Qwen
+emits — data, not chrome. Enum values (VERDE/AMARILLO/ROJO/NUBE/LOCAL)
+stay in the API/DB contract; the UI renders localized names via
+`color.*`/`stage.route.*`/`semaforo.*` keys. README *Try
 it* prompts moved to English and re-verified against the real pipeline
 (VERDE→VERDE 0 protected, AMARILLO→AMARILLO 4, ROJO→ROJO).
 
