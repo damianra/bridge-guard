@@ -1,0 +1,100 @@
+import { createHash } from 'node:crypto';
+import { PATTERNS, USUARIOS_COMUNES } from './patterns.js';
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export class OffuscatorEngine {
+  constructor() {
+    this.proveedores = [];
+    this.usuarios = [...USUARIOS_COMUNES];
+  }
+
+  setDynamicData({ proveedores = [], usuarios = [] } = {}) {
+    this.proveedores = proveedores.filter(Boolean);
+    this.usuarios = [...new Set([...USUARIOS_COMUNES, ...usuarios])].filter(Boolean);
+  }
+
+  _hash(value) {
+    return createHash('sha256').update(String(value)).digest('hex')
+      .slice(0, 6).toUpperCase();
+  }
+
+  offuscate(text, sessionData = {}) {
+    if (!text || typeof text !== 'string') {
+      return { offuscatedText: text ?? '', map: new Map(), stats: { total: 0, byType: {} } };
+    }
+
+    const map = new Map();
+    const valueToPlaceholder = new Map();
+    const byType = {};
+    let out = text;
+
+    const placeholderFor = (value, type) => {
+      const key = `${type}|${value}`;
+      if (!valueToPlaceholder.has(key)) {
+        valueToPlaceholder.set(key, `[${type}_${this._hash(value)}]`);
+      }
+      return valueToPlaceholder.get(key);
+    };
+
+    const replaceValue = (value, type) => {
+      const placeholder = placeholderFor(value, type);
+      const before = out;
+      out = out.split(value).join(placeholder);
+      if (out !== before) {
+        map.set(placeholder, value);
+        byType[type] = (byType[type] ?? 0) + before.split(value).length - 1;
+      }
+    };
+
+    const replaceByRegex = (regex, type) => {
+      out = out.replace(regex, (match) => {
+        const placeholder = placeholderFor(match, type);
+        map.set(placeholder, match);
+        byType[type] = (byType[type] ?? 0) + 1;
+        return placeholder;
+      });
+    };
+
+    // 1. Session context (e.g. selected product) is masked first.
+    for (const [key, value] of Object.entries(sessionData)) {
+      if (typeof value === 'string' && value.trim()) {
+        replaceValue(value.trim(), key.toUpperCase());
+      }
+    }
+
+    // 2. Dynamic literals from the DB, longest first to avoid partial hits.
+    //    Unicode-aware boundaries: \b fails on names like "Álvarez".
+    const literalBoundary = (name) =>
+      new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegex(name)}(?![\\p{L}\\p{N}_])`, 'gu');
+    for (const nombre of [...this.proveedores].sort((a, b) => b.length - a.length)) {
+      replaceByRegex(literalBoundary(nombre), 'PROVEEDOR');
+    }
+    for (const usuario of [...this.usuarios].sort((a, b) => b.length - a.length)) {
+      replaceByRegex(literalBoundary(usuario), 'USUARIO');
+    }
+
+    // 3. Regex patterns.
+    for (const [type, regex] of Object.entries(PATTERNS)) {
+      replaceByRegex(new RegExp(regex.source, regex.flags), type);
+    }
+
+    const total = Object.values(byType).reduce((a, b) => a + b, 0);
+    return { offuscatedText: out, map, stats: { total, byType } };
+  }
+
+  reidentify(text, map) {
+    if (!text || !map) return text ?? '';
+    let out = text;
+    for (const [placeholder, original] of map) {
+      out = out.split(placeholder).join(original);
+    }
+    return out;
+  }
+
+  placeholdersIn(text) {
+    return [...new Set([...text.matchAll(/\[[A-Z_]+_[A-F0-9]{6}\]/g)].map((m) => m[0]))];
+  }
+}
+
+export const offuscator = new OffuscatorEngine();
