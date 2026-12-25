@@ -130,6 +130,26 @@ export default function Analyzer() {
         {resultado && (
           <div className="rounded-2xl bg-white ring-1 ring-stone-200 shadow-sm p-6 space-y-4">
             <SemaforoIndicator color={resultado.classification} ruta={resultado.ruta} />
+            {resultado.simulado && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200 px-3 py-1 text-xs font-semibold">
+                Respuesta simulada — la nube no respondió
+              </span>
+            )}
+            {resultado.esFallback && (
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 ring-1 ring-red-200 px-3 py-1 text-xs font-semibold">
+                  Error del gateway — nada salió de la máquina
+                </span>
+                <button
+                  type="button"
+                  onClick={enviar}
+                  disabled={cargando}
+                  className="rounded-full bg-stone-100 text-stone-700 px-3 py-1 text-xs font-semibold hover:bg-stone-200 disabled:opacity-40 transition"
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
             {resultado.motivoClasificacion && (
               <p className="text-xs text-stone-500">{resultado.motivoClasificacion}</p>
             )}

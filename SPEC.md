@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 47: Error states in UI (FASE 6)
+
+`callCloudLLM`'s simulated path now returns `simulado: true` — the route
+forwards it; Analyzer shows an amber "respuesta simulada — la nube no
+respondió" badge so degraded cloud responses are visibly marked instead
+of masquerading as real cloud output. `FALLBACK_RESPONSE` carries
+`esFallback: true` → the UI shows a red "error del gateway — nada salió
+de la máquina" badge + a Reintentar button (re-runs enviar).
+
 ### TASK 43: SSE progress streaming (FASE 6)
 
 `POST /api/ai/analizar?stream=1` streams pipeline stages as SSE
