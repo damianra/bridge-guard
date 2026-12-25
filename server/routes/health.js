@@ -28,7 +28,7 @@ router.get('/ready', async (_req, res) => {
     probe('db_auth', () => poolAuth.query('SELECT 1')),
     probe('db_log', () => poolLog.query('SELECT 1')),
     probe('ollama', async () => {
-      const r = await fetch(`${OLLAMA_URL}/api/tags`);
+      const r = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(PROBE_MS) });
       if (!r.ok) throw new Error(`http ${r.status}`);
     }),
   ]));
