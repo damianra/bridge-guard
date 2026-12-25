@@ -211,6 +211,7 @@ router.post('/analizar', async (req, res) => {
       urlProtocolo,
       offlineMode: !!offlineMode,
       analisis: analisis.tools,
+      promptOfuscado,
       tiempoMs,
     });
   } catch {

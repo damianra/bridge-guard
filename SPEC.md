@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 45: Cloud payload transparency (FASE 6)
+
+The `/api/ai/analizar` response now includes `promptOfuscado` — the exact
+masked payload that left for the cloud (null on LOCAL/BLOQUEADO routes,
+which never transmit). Analyzer renders it in a collapsible
+"esto es lo que salió a la nube" panel below the response so the user
+can verify what actually left the machine. Transparency was previously
+logs-only.
+
 ### TASK 42: LLM scaling notes (FASE 5 — docs)
 
 README documents the scaling path (no code change needed now):
