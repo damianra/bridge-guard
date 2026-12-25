@@ -86,6 +86,7 @@ router.post('/analizar', async (req, res) => {
   }
   let closed = false;
   req.on('close', () => { closed = true; });
+  if (stream) res.on('error', () => { closed = true; });
   const emit = (stage, data = {}) => {
     if (!stream || closed || res.writableEnded) return;
     try {
