@@ -7,9 +7,10 @@ import { detectThreat, sanitizePrompt } from '../utils/guard.js';
 import { poolProductos, poolLog } from '../config/db.js';
 import { planContext } from '../services/context-planner.js';
 import { requireAuth } from '../middleware/auth.js';
+import { aiLimiter } from '../middleware/rate-limit.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireAuth, aiLimiter);
 
 const FALLBACK_RESPONSE = {
   response:
