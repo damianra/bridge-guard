@@ -159,13 +159,17 @@ async function metricasRecompra({ sku }) {
   const metricas = proveedores.map((p) => {
     const lead = leadMedio(p);
     const unidadesMin = p.pedido_minimo_monto > 0 && p.costo_unitario > 0
-      ? Math.max(1, Math.floor(p.pedido_minimo_monto / p.costo_unitario))
+      ? Math.max(1, Math.ceil(p.pedido_minimo_monto / p.costo_unitario))
       : null;
-    const landed = p.costo_unitario + (unidadesMin ? p.costo_envio / unidadesMin : 0);
     const demandaAnual = velocidad * 365;
     const eoq = demandaAnual > 0 && p.costo_envio > 0 && p.costo_unitario > 0
       ? Math.ceil(Math.sqrt((2 * demandaAnual * p.costo_envio) / (HOLDING_PCT * p.costo_unitario)))
       : null;
+    // Amortize shipping over min-order units (or EOQ when no min order);
+    // landed is never understated by shipping we can't place.
+    const unidadesAmortizacion = unidadesMin ?? eoq;
+    const landed = p.costo_unitario +
+      (unidadesAmortizacion ? p.costo_envio / unidadesAmortizacion : 0);
     // confiabilidad desconocida -> sin SS computable, no "máximo"
     const ss = lead != null && p.confiabilidad_pct != null
       ? Math.ceil(velocidad * lead * (1 - p.confiabilidad_pct / 100))
@@ -185,12 +189,29 @@ async function metricasRecompra({ sku }) {
     };
   });
 
+  // Deterministic verdict — the recommendation is data, not prose:
+  // lowest landed cost wins (ties keep the first row, ordered by unit cost);
+  // suggested qty covers max(EOQ, min-order units, ROP deficit).
+  let veredicto = null;
+  const enQuiebre = producto.stock_actual <= producto.stock_minimo;
+  if (metricas.length) {
+    const mejor = metricas.reduce((a, b) => (b.landed_unitario < a.landed_unitario ? b : a));
+    const faltante = Math.max(0, (mejor.punto_reposicion ?? producto.stock_minimo) - producto.stock_actual);
+    const sugerida = Math.max(mejor.eoq ?? 0, mejor.unidades_min_pedido ?? 0, faltante) || null;
+    veredicto = { proveedor: mejor.proveedor, cantidad_sugerida: sugerida, faltante_para_rop: faltante };
+  }
+
   return {
     producto,
     velocidad_diaria: +velocidad.toFixed(2),
     dias_cobertura: velocidad > 0 ? +(producto.stock_actual / velocidad).toFixed(1) : null,
+    en_quiebre: enQuiebre,
+    ventas_perdidas_diarias: enQuiebre && producto.stock_actual === 0
+      ? +velocidad.toFixed(2)
+      : null,
     ventas: v,
     proveedores: metricas,
+    veredicto,
   };
 }
 

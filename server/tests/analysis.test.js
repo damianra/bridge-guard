@@ -104,6 +104,11 @@ describe('analysis tools — shape + aggregates sobre DB real', () => {
         expect(m.margen_actual_pct).toBeLessThan(100);
       }
     }
+    // veredicto determinístico: recomienda el proveedor de menor landed
+    const minLanded = Math.min(...r.proveedores.map((m) => m.landed_unitario));
+    const recomendado = r.proveedores.find((m) => m.landed_unitario === minLanded);
+    expect(r.veredicto.proveedor).toBe(recomendado.proveedor);
+    expect(r.veredicto.cantidad_sugerida).toBeGreaterThan(0);
   });
 
   it('metricasRecompra con SKU inexistente devuelve error controlado', async () => {
