@@ -129,7 +129,7 @@ async function metricasRecompra({ sku }) {
     `SELECT coalesce(sum(unidades),0)::int AS unidades,
             count(*)::int AS registros,
             min(fecha) AS desde, max(fecha) AS hasta,
-            greatest(1, (max(fecha) - min(fecha)))::int AS dias_span
+            greatest(1, (max(fecha) - min(fecha) + 1))::int AS dias_span
      FROM ventas WHERE producto_id = $1`,
     [producto.id],
   );
@@ -158,16 +158,17 @@ async function metricasRecompra({ sku }) {
 
   const metricas = proveedores.map((p) => {
     const lead = leadMedio(p);
-    const unidadesMin = p.pedido_minimo_monto > 0
-      ? Math.floor(p.pedido_minimo_monto / p.costo_unitario)
+    const unidadesMin = p.pedido_minimo_monto > 0 && p.costo_unitario > 0
+      ? Math.max(1, Math.floor(p.pedido_minimo_monto / p.costo_unitario))
       : null;
     const landed = p.costo_unitario + (unidadesMin ? p.costo_envio / unidadesMin : 0);
     const demandaAnual = velocidad * 365;
-    const eoq = demandaAnual > 0 && p.costo_envio > 0
+    const eoq = demandaAnual > 0 && p.costo_envio > 0 && p.costo_unitario > 0
       ? Math.ceil(Math.sqrt((2 * demandaAnual * p.costo_envio) / (HOLDING_PCT * p.costo_unitario)))
       : null;
-    const ss = lead != null
-      ? Math.ceil(velocidad * lead * (1 - (p.confiabilidad_pct ?? 0) / 100))
+    // confiabilidad desconocida -> sin SS computable, no "máximo"
+    const ss = lead != null && p.confiabilidad_pct != null
+      ? Math.ceil(velocidad * lead * (1 - p.confiabilidad_pct / 100))
       : null;
     const rop = lead != null ? Math.ceil(velocidad * lead) + (ss ?? 0) : null;
     const margenActual = producto.precio_venta > 0

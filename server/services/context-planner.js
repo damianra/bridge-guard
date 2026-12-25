@@ -101,10 +101,10 @@ const FORMATTERS = {
       .map(
         (m) =>
           `${m.proveedor}: costo ${money(m.costo_unitario)}, landed ${money(m.landed_unitario)}, ` +
-          `lead ~${m.lead_medio_dias ?? 's/d'}d, confiabilidad ${pct(m.confiabilidad_pct)}, ` +
+          `lead ${m.lead_medio_dias != null ? `~${m.lead_medio_dias}d` : 's/d'}, confiabilidad ${pct(m.confiabilidad_pct)}, ` +
           `EOQ ${m.eoq ?? 's/d'}u, SS ${m.stock_seguridad ?? 's/d'}u, ROP ${m.punto_reposicion ?? 's/d'}u, ` +
           `pedido mín ${m.unidades_min_pedido ?? 's/d'}u (${money(m.pedido_minimo_monto)}), ` +
-          `margen ${m.margen_actual_pct ?? 's/d'}%${m.es_principal ? ' (principal)' : ''}`,
+          `margen ${m.margen_actual_pct != null ? `${m.margen_actual_pct}%` : 's/d'}${m.es_principal ? ' (principal)' : ''}`,
       )
       .join(' | ');
     return `Métricas de recompra ${p.sku} (${p.nombre}): stock ${p.stock_actual}/${p.stock_minimo}, ` +
@@ -137,8 +137,8 @@ function planTools(prompt, productoSku) {
   // within MAX_TOOLS — it already embeds the supplier comparison.
   if (/recompra|reorden|reabastec|reponer|restock|reorder|replenish/i.test(texto) && sku)
     add('metricasRecompra', { sku });
-  if (/venta|vendid|demanda|sales?\b|demand\b/i.test(texto) && sku) add('ventasPorProducto', { sku });
-  if (/proveedor|alternativ|costo|compar|cotiz|supplier|alternat|cost\b|quote/i.test(texto) && sku)
+  if (/ventas?\b|vendid|demanda|sales?\b|demand\b/i.test(texto) && sku) add('ventasPorProducto', { sku });
+  if (/proveedor|alternativ|costo|compar|cotiz|supplier|alternat|costs?\b|quote/i.test(texto) && sku)
     add('compararProveedores', { sku });
   if (/stock|faltante|repositor|reposici[óo]n|quiebre|shortage|out.of.stock/i.test(texto)) add('stockBajo');
   if (/\b[óo]rden(es)?\b|\bOC-\d|pendiente|aprobaci[óo]n|aprobar|orders?\b|pending|approv/i.test(texto)) add('ordenesPendientes');
