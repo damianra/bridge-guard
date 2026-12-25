@@ -133,7 +133,7 @@ describe('analysis tools — shape + aggregates sobre DB real', () => {
       expect(i.precio_venta).toBeLessThan(i.mercado_avg);
     }
     for (const i of r.presion_competitiva) {
-      expect(i.presion_pct).toBeGreaterThan(0);
+      expect(i.presion_pct).toBeGreaterThan(5);
     }
   });
 

@@ -231,11 +231,13 @@ async function preciosCompetencia({ sku }) {
 // Catalog-wide pricing position vs competition — no SKU needed.
 // price index = our price / market average (>1 = we are expensive).
 // headroom = how far below the market average we are (raise-price room);
-// pressure = how far above the cheapest chain we are (defend-or-lower).
+// pressure = how far above the market average we are (defend-or-lower).
 async function comparativaCompetencia({ n }) {
   const limite = clamp(n, 8);
   const { rows } = await poolProductos.query(
-    `SELECT p.sku, p.nombre, p.categoria, p.precio_venta,
+    // DISTINCT ON guards against duplicate principal-supplier rows.
+    `SELECT DISTINCT ON (p.id)
+            p.sku, p.nombre, p.categoria, p.precio_venta,
             c.min_precio, c.avg_precio, c.cadenas,
             pp.costo_unitario,
             coalesce(v.unidades_total, 0)::int AS unidades
@@ -248,9 +250,10 @@ async function comparativaCompetencia({ n }) {
        GROUP BY producto_id
      ) c ON c.producto_id = p.id
      LEFT JOIN producto_proveedor pp
-       ON pp.producto_id = p.id AND pp.es_principal = 1
+       ON pp.producto_id = p.id AND pp.es_principal = 1 AND pp.activo = 1
      LEFT JOIN v_ventas_producto v ON v.producto_id = p.id
-     WHERE p.precio_venta > 0`,
+     WHERE p.precio_venta > 0
+     ORDER BY p.id, pp.costo_unitario ASC`,
   );
   if (!rows.length) return { error: 'sin datos de competencia' };
 
@@ -309,8 +312,9 @@ async function comparativaCompetencia({ n }) {
       .sort((a, b) => b.ganancia_potencial - a.ganancia_potencial)
       .slice(0, limite),
     // defend-or-lower candidates: most above the market average
+    // (same ±5% band as the aligned count, for coherence)
     presion_competitiva: items
-      .filter((i) => i.presion_pct > 0)
+      .filter((i) => i.presion_pct > 5)
       .sort((a, b) => b.presion_pct - a.presion_pct)
       .slice(0, limite),
   };
