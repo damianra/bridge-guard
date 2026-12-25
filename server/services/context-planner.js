@@ -93,7 +93,9 @@ const FORMATTERS = {
       .join(' | ');
     return `Competencia de ${r.producto.sku}: ${lista}.`;
   },
-  // Computed values only — the LLM narrates, never calculates.
+  // Computed values + verdict — the LLM relays this report, never
+  // recalculates. Verdict = lowest landed cost; suggested qty covers
+  // max(EOQ, min-order units, ROP deficit).
   metricasRecompra: (r) => {
     if (r.error) return r.error;
     const p = r.producto;
@@ -107,9 +109,15 @@ const FORMATTERS = {
           `margen ${m.margen_actual_pct != null ? `${m.margen_actual_pct}%` : 's/d'}${m.es_principal ? ' (principal)' : ''}`,
       )
       .join(' | ');
+    const veredicto = r.veredicto
+      ? ` VEREDICTO (ya calculado): reponer ${r.veredicto.cantidad_sugerida ?? 's/d'}u a ${r.veredicto.proveedor}` +
+        ` (faltante para ROP: ${r.veredicto.faltante_para_rop}u).`
+      : '';
     return `Métricas de recompra ${p.sku} (${p.nombre}): stock ${p.stock_actual}/${p.stock_minimo}, ` +
       `precio venta ${money(p.precio_venta)}, velocidad ${r.velocidad_diaria} u/día ` +
-      `(${r.ventas.unidades} uds/${r.ventas.dias_span}d), cobertura ${r.dias_cobertura ?? 's/d'}d. ${lista}.`;
+      `(${r.ventas.unidades} uds/${r.ventas.dias_span}d), cobertura ${r.dias_cobertura ?? 's/d'}d` +
+      `${r.ventas_perdidas_diarias != null ? `, ventas perdidas ~${r.ventas_perdidas_diarias} u/día` : ''}. ` +
+      `${lista}.${veredicto}`;
   },
 };
 

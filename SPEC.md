@@ -467,6 +467,18 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 56: Deterministic verdict in metricasRecompra
+
+Follow-up to T54: the 3B still recalculated and showed formulas. The
+report must present evaluated data, so the recommendation itself moved
+into the deterministic layer: `veredicto` = lowest landed supplier +
+suggested qty `max(EOQ, min-order units, ROP deficit)`, plus
+`en_quiebre`/`ventas_perdidas_diarias` computed in the tool. Formatter
+emits `VEREDICTO (ya calculado)` for the model to relay. INSTRUCTIONS
+now explicitly forbid formulas/procedures ("el usuario quiere los
+resultados, no cómo se calculan"). Verified live: report shows correct
+computed values and verdict, no formulas.
+
 ### TASK 55: Plain-text sanitization of LLM output
 
 The UI renders `whitespace-pre-wrap` — markdown emitted by the models

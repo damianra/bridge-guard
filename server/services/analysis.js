@@ -185,12 +185,29 @@ async function metricasRecompra({ sku }) {
     };
   });
 
+  // Deterministic verdict — the recommendation is data, not prose:
+  // lowest landed cost wins (ties keep the principal supplier);
+  // suggested qty covers max(EOQ, min-order units, ROP deficit).
+  let veredicto = null;
+  const enQuiebre = producto.stock_actual <= producto.stock_minimo;
+  if (metricas.length) {
+    const mejor = metricas.reduce((a, b) => (b.landed_unitario < a.landed_unitario ? b : a));
+    const faltante = Math.max(0, (mejor.punto_reposicion ?? producto.stock_minimo) - producto.stock_actual);
+    const sugerida = Math.max(mejor.eoq ?? 0, mejor.unidades_min_pedido ?? 0, faltante) || null;
+    veredicto = { proveedor: mejor.proveedor, cantidad_sugerida: sugerida, faltante_para_rop: faltante };
+  }
+
   return {
     producto,
     velocidad_diaria: +velocidad.toFixed(2),
     dias_cobertura: velocidad > 0 ? +(producto.stock_actual / velocidad).toFixed(1) : null,
+    en_quiebre: enQuiebre,
+    ventas_perdidas_diarias: enQuiebre && producto.stock_actual === 0
+      ? +velocidad.toFixed(2)
+      : null,
     ventas: v,
     proveedores: metricas,
+    veredicto,
   };
 }
 
