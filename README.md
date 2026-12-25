@@ -76,6 +76,13 @@ secrets manager (AWS SM / Key Vault / Vault / Doppler) as process env.
 reference; `JWT_SECRET` and `AUDIT_ENCRYPTION_KEY` are **mandatory**
 there (the file has no safe defaults).
 
+**TLS / deployment**: the API terminates plain HTTP and expects a
+reverse proxy (nginx/ingress) in front for TLS — infra-owned, no config
+in this repo. With `NODE_ENV=production` the refresh cookie goes
+`Secure` and `helmet` adds security headers (HSTS activates once the
+proxy serves HTTPS). `CORS_ORIGIN` must list only the real frontend
+origin(s) — never `*`.
+
 ## Demo users
 
 Reuses the `usuarios` table from `mercadoraiz-db` (same credentials as

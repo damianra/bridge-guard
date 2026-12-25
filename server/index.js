@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import productosRouter from './routes/productos.js';
 import aiRouter from './routes/ai.js';
 import authRouter from './routes/auth.js';
@@ -11,6 +12,9 @@ import { offuscator } from './utils/offuscator/engine.js';
 const PORT = process.env.PORT ?? 4000;
 const app = express();
 
+// Security headers — CSP off: the API serves no HTML (Vite serves the
+// frontend separately); defaults (HSTS-ready for TLS-terminated prod).
+app.use(helmet({ contentSecurityPolicy: false }));
 app.use(
   cors({
     origin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
