@@ -32,6 +32,14 @@ app.use('/api/ai', aiRouter);
 app.use('/api/metrics', metricsRouter);
 app.use('/', healthRouter);
 
+// Self-contained container (T38): serve the built frontend when
+// dist/ exists — dev still uses the Vite server on :5173.
+app.use(express.static('dist'));
+app.use((req, res, next) => {
+  if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+  res.sendFile('index.html', { root: 'dist' }, (err) => err && next());
+});
+
 async function loadDynamicData() {
   // Each source degrades independently — an auth-DB failure must not
   // leave supplier literals unloaded (they'd leak to the cloud).

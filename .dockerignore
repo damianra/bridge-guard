@@ -1,0 +1,15 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+!.env.production.example
+.git
+.github
+*.log
+coverage
+.vitest*
+nohup.out
+server/tests
+*.pem
+*.key

@@ -467,6 +467,29 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 38 + 39: Containerfile propio + deploy docs (infra desbloqueada)
+
+Previously deferred — AGENTS convention assigns Dockerfile/.dockerignore
+to the MetaBuilder orchestrator. **User decision (overrides the
+convention):** BridgeGuard ships its own `Containerfile`/`Dockerfile`,
+independent of other projects' tooling.
+
+- Multi-stage `Dockerfile` (podman/docker compatible): stage `build`
+  runs `npm ci` + `npm run build` → `dist/`; runtime stage carries
+  `npm ci --omit=dev` + `server/` + `dist/` + `scripts/`, runs as
+  non-root `node` user, `EXPOSE 4000`, `HEALTHCHECK` against `/health`.
+- `server/index.js` now serves `dist/` statically when present (SPA
+  fallback for non-`/api` GETs) — the container is self-contained
+  fullstack; the AGENTS note assumed this but it was never true.
+- `.dockerignore`: node_modules, dist, .env*, .git, tests artifacts.
+- External deps stay external: Postgres + Ollama run on the host —
+  the container uses `--network=host` (Ollama binds 127.0.0.1,
+  unreachable via `host.containers.internal`) or env vars pointing at
+  a routable address when Ollama runs `OLLAMA_HOST=0.0.0.0`.
+- `docker-compose.yml`/`compose.yml` NOT added: the DB lives in the
+  existing `mercadoraiz-db` container by design (SPEC §3) — compose
+  would only wrap `podman run` with no added value.
+
 ### TASK 50: Deferred-gap cleanup — LOCAL fallback UX + health metrics
 
 Two residuals closed:

@@ -77,11 +77,45 @@ reference; `JWT_SECRET` and `AUDIT_ENCRYPTION_KEY` are **mandatory**
 there (the file has no safe defaults).
 
 **TLS / deployment**: the API terminates plain HTTP and expects a
-reverse proxy (nginx/ingress) in front for TLS — infra-owned, no config
-in this repo. With `NODE_ENV=production` the refresh cookie goes
-`Secure` and `helmet` adds security headers (HSTS activates once the
-proxy serves HTTPS). `CORS_ORIGIN` must list only the real frontend
-origin(s) — never `*`.
+reverse proxy (nginx/ingress) in front for TLS — the proxy is infra-
+owned. With `NODE_ENV=production` the refresh cookie goes `Secure` and
+`helmet` adds security headers (HSTS activates once the proxy serves
+HTTPS). `CORS_ORIGIN` must list only the real frontend origin(s) —
+never `*`.
+
+### Container (self-contained — T38/T39)
+
+The repo ships its own multi-stage `Dockerfile` (podman/docker):
+stage 1 builds `dist/`, stage 2 runs `node server/index.js` as the
+non-root `node` user — **the same process serves both the API and the
+built frontend** (`express.static` + SPA fallback in `server/index.js`).
+
+```bash
+# --format docker keeps the HEALTHCHECK (podman ignores it in OCI format)
+podman build --format docker -t bridgeguard .
+
+# Postgres + Ollama live on the HOST (existing containers) — the app
+# reaches them via --network=host (Ollama binds 127.0.0.1, unreachable
+# through host.containers.internal) or by pointing env vars at a
+# routable host address if Ollama is configured OLLAMA_HOST=0.0.0.0.
+podman run --rm -d --name bridgeguard --network=host \
+  -e PORT=4000 \
+  -e DATABASE_URL_PRODUCTOS=postgres://USER:PASS@localhost:5432/mercadoraiz-db \
+  -e DATABASE_URL_LOG=postgres://USER:PASS@localhost:5432/bridgeguard \
+  -e OLLAMA_URL=http://localhost:11434 \
+  -e CLOUD_LLM_MODE=simulated \
+  -e JWT_SECRET=<prod-secret> \
+  -e AUDIT_ENCRYPTION_KEY=<64-hex-key> \
+  bridgeguard
+```
+
+`CORS_ORIGIN` is omitted on purpose — the SPA is same-origin, so CORS
+is never exercised; only set it if the API is consumed cross-origin.
+
+Verified end-to-end in-container: `/ready` green (3 DB pools + Ollama),
+login → `/analizar` VERDE→NUBE, `GET /` serves the SPA. No compose
+file: the DB intentionally lives in the shared `mercadoraiz-db`
+container (SPEC §3), so compose would only wrap `podman run`.
 
 ## Demo users
 
