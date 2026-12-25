@@ -467,6 +467,17 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 41: Observability (FASE 5)
+
+`server/routes/health.js` (public, no auth — infra endpoints):
+- `GET /health` liveness: `{ok, uptime_s}` — never probes dependencies.
+- `GET /ready` readiness: probes all 3 DB pools + Ollama `/api/tags` with
+  2.5s per-check timeouts → per-check `{ok, ms}` + overall `ready`;
+  503 when any dependency is down.
+`server/utils/logger.js` — pino JSON structured logs (`LOG_LEVEL` env,
+`service: bridgeguard` base); all 15 console.* call sites migrated to
+`log.info/warn/error` with `module` tags + structured fields.
+
 ### TASK 40: CI pipeline (FASE 5)
 
 `.github/workflows/ci.yml` — job `test` (push/PR): postgres:16 service,

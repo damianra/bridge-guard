@@ -126,6 +126,11 @@ Ported from mercado-raiz's production stack:
 | `POST /api/auth/logout` | CSRF if session alive | revokes refresh token |
 | `GET /api/auth/me` | Bearer | current user profile |
 | `/api/ai/*`, `/api/productos` | **Bearer required** | gateway + catalog — 401 without token |
+| `GET /health` | public | liveness — `{ok, uptime_s}` |
+| `GET /ready` | public | readiness — probes all 3 DB pools + Ollama, 503 if any down |
+
+Logs are structured JSON (pino) — `LOG_LEVEL` env controls verbosity
+(default `info`).
 
 ## Try it
 
