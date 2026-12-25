@@ -235,7 +235,7 @@ router.get('/historial', async (req, res) => {
     // truncate; never return the full raw prompt.
     const historial = rows.map(({ prompt_original, ...r }) => ({
       ...r,
-      prompt_preview: decryptField(prompt_original).slice(0, 100),
+      prompt_preview: String(decryptField(prompt_original) ?? '').slice(0, 100),
     }));
     res.json({ historial, fallback: rows.length === 0 });
   } catch {
