@@ -399,6 +399,12 @@ Replace the simulated cloud LLM with the installed Devin CLI as the
 - Response flows through `reIdentify()` unchanged — placeholders Devin
   cites come back with real values.
 
+### TASK 21: Scrollable history panel — `Analyzer.jsx`
+
+The history aside needs a bounded scrollable container: latest 20
+entries (already `ORDER BY created_at DESC LIMIT 20`), newest first,
+`max-h` + `overflow-y-auto` so the panel doesn't grow unbounded.
+
 ## 8. Acceptance Criteria
 
 ### Functional
