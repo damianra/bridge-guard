@@ -42,13 +42,11 @@ async function ventasPorProducto({ sku, desde, hasta }) {
 async function topProductos({ categoria, n }) {
   const limite = clamp(n, 10);
   const { rows } = await poolProductos.query(
-    `SELECT p.sku, p.nombre, p.categoria,
-            coalesce(sum(v.unidades), 0)::int AS unidades
-     FROM productos p
-     JOIN ventas v ON v.producto_id = p.id
-     WHERE ($1::text IS NULL OR p.categoria = $1::text)
-     GROUP BY p.id, p.sku, p.nombre, p.categoria
-     ORDER BY unidades DESC
+    `SELECT sku, nombre, categoria, unidades_total AS unidades
+     FROM v_ventas_producto
+     WHERE unidades_total > 0
+       AND ($1::text IS NULL OR categoria = $1::text)
+     ORDER BY unidades_total DESC
      LIMIT $2`,
     [categoria ?? null, limite],
   );
@@ -77,21 +75,15 @@ async function performanceProveedor({ nombre }) {
   const { rows: [prov] } = await poolProductos.query(
     `SELECT id, nombre, contacto, confiabilidad_pct, tiempo_entrega_dias,
             tiempo_entrega_min_dias, tiempo_entrega_max_dias,
-            pedido_minimo_monto, costo_envio, categorias_cubiertas
-     FROM proveedores WHERE activo = 1 AND nombre ILIKE $1 ESCAPE '\\' LIMIT 1`,
+            pedido_minimo_monto, costo_envio, categorias_cubiertas,
+            total_ordenes, monto_total, recibidas, pendientes, rechazadas
+     FROM v_proveedor_scorecard
+     WHERE activo = 1 AND nombre ILIKE $1 ESCAPE '\\' LIMIT 1`,
     [`%${buscado}%`],
   );
   if (!prov) return { error: `proveedor "${nombre}" no encontrado` };
-  const { rows: [ocs] } = await poolProductos.query(
-    `SELECT count(*)::int AS total_ordenes,
-            coalesce(sum(monto_total), 0)::float AS monto_total,
-            count(*) FILTER (WHERE estado = 'RECIBIDA')::int AS recibidas,
-            count(*) FILTER (WHERE estado = 'PENDIENTE_APROBACION')::int AS pendientes,
-            count(*) FILTER (WHERE estado = 'RECHAZADA')::int AS rechazadas
-     FROM ordenes_compra WHERE proveedor_id = $1`,
-    [prov.id],
-  );
-  return { proveedor: prov, ordenes: ocs };
+  const { total_ordenes, monto_total, recibidas, pendientes, rechazadas, ...proveedor } = prov;
+  return { proveedor, ordenes: { total_ordenes, monto_total, recibidas, pendientes, rechazadas } };
 }
 
 async function ordenesPendientes() {
@@ -127,11 +119,10 @@ async function preciosCompetencia({ sku }) {
   const producto = await productoPorSku(sku);
   if (!producto) return { error: `producto ${sku} no existe` };
   const { rows } = await poolProductos.query(
-    `SELECT DISTINCT ON (pc.cadena)
-            pc.cadena, pc.precio, pc.precio_lista, pc.fecha_snapshot
-     FROM precios_competencia pc
-     WHERE pc.producto_id = $1
-     ORDER BY pc.cadena, pc.fecha_snapshot DESC`,
+    `SELECT cadena, precio, precio_lista, fecha_snapshot
+     FROM v_precios_competencia_actual
+     WHERE producto_id = $1
+     ORDER BY cadena`,
     [producto.id],
   );
   return { producto, competencia: rows };

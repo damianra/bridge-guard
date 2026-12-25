@@ -22,6 +22,8 @@ if (rows.length === 0) {
 } else {
   console.log('Database bridgeguard ya existe');
 }
+await admin.query(readFileSync(join(__dirname, 'views.sql'), 'utf8'));
+console.log('Vistas de análisis listas en mercadoraiz-db');
 await admin.end();
 
 const logDb = new pg.Client({ connectionString: logUrl });

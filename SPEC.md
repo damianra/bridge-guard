@@ -447,6 +447,22 @@ mitigates targeted brute force, but distributed password-spraying
 remains unthrottled until T34. `CORS_ORIGIN` allowlists the frontend
 origin (default `http://localhost:5173`).
 
+### TASK 27: Analysis views — decouple tools from internal schema (FASE 1)
+
+`CREATE OR REPLACE VIEW` in `mercadoraiz-db` via `scripts/views.sql`,
+applied by `npm run initdb` (same pattern as consultas_log migration):
+
+- `v_ventas_producto` — ventas joined to productos pre-aggregated:
+  producto_id, sku, unidades por canal (MAYOR/WEB/POS), total, first/last
+  sale date
+- `v_proveedor_scorecard` — proveedores join ordenes_compra aggregates:
+  OC counts by estado, monto acumulado
+- `v_precios_competencia_actual` — latest snapshot per producto+cadena
+
+`analysis.js` tools read from the views where they replace a join —
+the views own the aggregation contract, so internal schema changes
+don't leak into tool output shapes.
+
 ### TASK 26: Context planner — `server/services/context-planner.js` (FASE 1)
 
 Heuristic planner that picks ≤2 analysis tools per prompt and injects
