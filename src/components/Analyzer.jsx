@@ -130,6 +130,17 @@ export default function Analyzer() {
               </div>
             )}
 
+            {resultado.promptOfuscado && (
+              <details className="rounded-lg bg-stone-50 ring-1 ring-stone-200 px-3 py-2">
+                <summary className="text-xs font-semibold text-stone-600 cursor-pointer select-none">
+                  Esto es lo que salió a la nube (ofuscado)
+                </summary>
+                <pre className="mt-2 text-xs text-stone-500 whitespace-pre-wrap font-mono max-h-48 overflow-y-auto">
+                  {resultado.promptOfuscado}
+                </pre>
+              </details>
+            )}
+
             {resultado.urlProtocolo && (
               <a
                 href={resultado.urlProtocolo}

@@ -83,6 +83,7 @@ router.post('/analizar', async (req, res) => {
       alertaFuga: false,
       urlProtocolo: '',
       offlineMode: !!offlineMode,
+      promptOfuscado: null,
     });
   }
 
@@ -130,6 +131,7 @@ router.post('/analizar', async (req, res) => {
         alertaFuga: false,
         urlProtocolo: '',
         offlineMode: !!offlineMode,
+        promptOfuscado: null,
         tiempoMs,
       });
     }
@@ -211,6 +213,7 @@ router.post('/analizar', async (req, res) => {
       urlProtocolo,
       offlineMode: !!offlineMode,
       analisis: analisis.tools,
+      promptOfuscado,
       tiempoMs,
     });
   } catch {
