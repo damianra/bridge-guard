@@ -467,6 +467,15 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 37: Security headers + TLS docs (FASE 4)
+
+`helmet` defaults on the API (CSP disabled — the API serves no HTML;
+HSTS is ready for when TLS terminates upstream). CORS is already an
+allowlist via `CORS_ORIGIN` (no wildcard). TLS terminates at the
+reverse proxy (nginx/ingress, infra-owned per AGENTS conventions —
+no config file in repo); README documents the expected topology +
+`Secure` refresh cookie auto-enabled under `NODE_ENV=production`.
+
 ### TASK 36: Production secrets pattern (FASE 4)
 
 `.env.production.example` documents the required env vars with
