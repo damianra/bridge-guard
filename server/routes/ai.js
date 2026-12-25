@@ -20,7 +20,7 @@ const FALLBACK_RESPONSE = {
     'servicios externos. Reintentá en unos segundos.',
   classification: 'AMARILLO',
   motivoClasificacion: 'Fallback: error interno del gateway',
-  ruta: 'LOCAL',
+  ruta: null,
   stats: { totalProtected: 0, byType: {} },
   alertaFuga: false,
   urlProtocolo: '',
