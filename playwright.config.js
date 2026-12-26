@@ -17,7 +17,8 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm run build && CLOUD_LLM_MODE=simulated node server/index.js',
-    url: 'http://localhost:4000/health',
+    // /ready probes all 3 DB pools + Ollama; keeps polling on 503.
+    url: 'http://localhost:4000/ready',
     timeout: 120_000,
     reuseExistingServer: false,
   },

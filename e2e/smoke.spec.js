@@ -28,6 +28,10 @@ test('login → generic prompt → semáforo + clean response', async ({ page })
   const text = await response.innerText();
   expect(text.trim().length).toBeGreaterThan(0);
 
+  // The gateway's catch-all returns a friendly fallback payload that
+  // still renders a semáforo — assert the real pipeline ran.
+  await expect(result.getByTestId('fallback-badge')).toHaveCount(0);
+
   // No markdown literals in the rendered answer
-  expect(text).not.toMatch(/\*\*|##\s|`/);
+  expect(text).not.toMatch(/\*\*|__|#{1,6}\s|`/);
 });

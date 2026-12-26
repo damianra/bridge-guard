@@ -141,7 +141,7 @@ export default function Analyzer() {
             )}
             {resultado.esFallback && (
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 ring-1 ring-red-200 px-3 py-1 text-xs font-semibold">
+                <span data-testid="fallback-badge" className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 ring-1 ring-red-200 px-3 py-1 text-xs font-semibold">
                   {resultado.ruta === 'LOCAL'
                     ? t('result.localFallback')
                     : t('result.gatewayError')}
