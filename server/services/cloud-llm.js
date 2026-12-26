@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 //   anthropic — Claude /v1/messages
 //   anything else → simulated fallback
 const mode = () => process.env.CLOUD_LLM_MODE || 'devin';
-const DEVIN_TIMEOUT_MS = Number(process.env.DEVIN_TIMEOUT_MS || 120_000);
+const DEVIN_TIMEOUT_MS = () => Number(process.env.DEVIN_TIMEOUT_MS || 120_000);
 const CLOUD_TIMEOUT_MS = () => Number(process.env.CLOUD_LLM_TIMEOUT_MS || 120_000);
 const CLOUD_CWD = path.join(os.tmpdir(), 'bridgeguard-cloud');
 
@@ -59,8 +59,8 @@ async function callDevinCLI(offuscatedText, lang = 'en') {
     );
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      reject(new Error(`devin timeout (${DEVIN_TIMEOUT_MS}ms)`));
-    }, DEVIN_TIMEOUT_MS);
+      reject(new Error(`devin timeout (${DEVIN_TIMEOUT_MS()}ms)`));
+    }, DEVIN_TIMEOUT_MS());
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
@@ -115,7 +115,9 @@ async function callAnthropic(offuscatedText, lang = 'en') {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': process.env.CLOUD_LLM_KEY ?? '',
+      ...(process.env.CLOUD_LLM_KEY
+        ? { 'x-api-key': process.env.CLOUD_LLM_KEY }
+        : {}),
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
