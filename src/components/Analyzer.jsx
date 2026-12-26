@@ -93,6 +93,7 @@ export default function Analyzer() {
               {t('analyzer.query')}
             </label>
             <textarea
+              data-testid="prompt-input"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               rows={6}
@@ -113,6 +114,7 @@ export default function Analyzer() {
               {t('analyzer.offline')}
             </label>
             <button
+              data-testid="send-button"
               onClick={enviar}
               disabled={!prompt.trim() || cargando}
               className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
@@ -130,7 +132,7 @@ export default function Analyzer() {
         </div>
 
         {resultado && (
-          <div className="rounded-2xl bg-white ring-1 ring-stone-200 shadow-sm p-6 space-y-4">
+          <div data-testid="result" className="rounded-2xl bg-white ring-1 ring-stone-200 shadow-sm p-6 space-y-4">
             <SemaforoIndicator color={resultado.classification} ruta={resultado.ruta} />
             {resultado.simulado && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-700 ring-1 ring-amber-200 px-3 py-1 text-xs font-semibold">
@@ -139,7 +141,7 @@ export default function Analyzer() {
             )}
             {resultado.esFallback && (
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 ring-1 ring-red-200 px-3 py-1 text-xs font-semibold">
+                <span data-testid="fallback-badge" className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 ring-1 ring-red-200 px-3 py-1 text-xs font-semibold">
                   {resultado.ruta === 'LOCAL'
                     ? t('result.localFallback')
                     : t('result.gatewayError')}
@@ -158,7 +160,7 @@ export default function Analyzer() {
               <p className="text-xs text-stone-500">{resultado.motivoClasificacion}</p>
             )}
 
-            <p className="text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
+            <p data-testid="response" className="text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
               {resultado.response}
             </p>
 
