@@ -467,6 +467,68 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
+### TASK 59: Trust-proxy for real client IPs behind the reverse proxy
+
+The TASK-23 gap note predates T34: `loginLimiter` (20 failed
+attempts/15 min per IP, successful logins not counted) is already
+mounted on `/api/auth/login`. What remains for production: behind the
+internal nginx, every request arrives with the proxy's IP, so all
+IP-based limiters (login, AI, refresh) collapse to a single client.
+`TRUST_PROXY` env → `app.set('trust proxy', N)` — `1` for the standard
+single internal hop; unset/false keeps direct-connection semantics.
+Declared in `.env.example` + `.env.production.example`.
+
+### TASK 60: Provider-agnostic cloud LLM
+
+The product must be LLM-agnostic for external providers; `devin` stays
+the default in `.env` (internal testing) and `simulated` the offline
+fallback. New modes selected by `CLOUD_LLM_MODE`:
+
+- `openai` — OpenAI-compatible `POST {CLOUD_LLM_URL}/chat/completions`
+  (covers OpenAI, Groq, Together, Azure, llama.cpp server, vLLM…).
+- `anthropic` — `POST /v1/messages` with `x-api-key` +
+  `anthropic-version` header.
+
+Shared env: `CLOUD_LLM_URL`, `CLOUD_LLM_KEY`, `CLOUD_LLM_MODEL`,
+`CLOUD_LLM_TIMEOUT_MS`. Existing per-lang SYSTEM_WRAPPER reused as the
+system message; per-lang SIMULATED templates unchanged. Provider
+failure or empty response → fallback to `simulated` (existing
+behavior). Declared in `.env.example` + `.env.production.example`.
+
+### TASK 61: Compose fullstack + Ollama EC2 spec docs
+
+Internal-enterprise deployment, no public domain: the app runs
+containerized on one host; Ollama runs on a dedicated EC2.
+
+- `docker-compose.yml`: `app` (existing Dockerfile) + `db`
+  (postgres:16, runs init.sql + views.sql on first boot). Ollama stays
+  remote via `OLLAMA_URL`; an optional `ollama` service under the
+  `local` profile covers dev machines without the EC2.
+- `deploy/ollama-ec2.md`: instance sizing for qwen2.5:3b — recommended
+  `g4dn.xlarge` (T4 16GB, concurrent requests) vs minimum `t3.large`
+  (CPU-only, single serialized request); `ollama/ollama` container with
+  `OLLAMA_NUM_PARALLEL`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_HOST=0.0.0.0`,
+  NVIDIA container toolkit requirements for GPU; app host sizing
+  (`t3.small`); security-group notes (Ollama port reachable only from
+  the app host); internal TLS via nginx + corporate CA (no public DNS).
+- README: run section updated.
+
+### TASK 62: E2E smoke (Playwright)
+
+Minimal browser-level confidence for demos: login with a demo user,
+submit one prompt, assert the semáforo/decision UI and a rendered
+response (no markdown literals). `npm run test:e2e`; NOT part of the
+default CI job (requires Ollama + DB up) — documented as an optional
+gate for release demos.
+
+### TASK 63: Ops runbook + CI eval flake retry
+
+README ops section: `pg_dump` backup for both databases, rotating
+`JWT_SECRET`/`AUDIT_ENCRYPTION_KEY`, restart ordering, pointing
+`OLLAMA_URL` at a remote host. CI: the `eval` job gets one retry —
+the golden dataset runs against the real 3B and is nondeterministic
+(observed flake on the T57 merge run; T58 identical job passed).
+
 ### TASK 58: Multiplicative scaling of amounts (K-mask)
 
 MONTO/MARGEN placeholders made cloud-side numeric reasoning impossible

@@ -15,6 +15,19 @@ import { loadOffuscatorLiterals } from './services/dynamic-data.js';
 const PORT = process.env.PORT ?? 4000;
 const app = express();
 
+// T59: behind the internal reverse proxy every request arrives with
+// the proxy's IP — rate limiters (login/AI/refresh) would collapse to
+// a single client. TRUST_PROXY=1 trusts the first X-Forwarded-For hop;
+// unset keeps direct-connection semantics. N must equal the REAL hop
+// count — higher re-opens XFF spoofing.
+const trustProxy = Number(process.env.TRUST_PROXY);
+if (trustProxy > 0) {
+  app.set('trust proxy', Math.floor(trustProxy));
+  log.info({ module: 'api', trust_proxy: Math.floor(trustProxy) }, 'trust proxy habilitado');
+} else if (process.env.TRUST_PROXY && Number.isNaN(trustProxy)) {
+  log.warn({ module: 'api', value: process.env.TRUST_PROXY }, 'TRUST_PROXY no numérico — ignorado');
+}
+
 // Security headers — CSP off: the API serves no HTML (Vite serves the
 // frontend separately); defaults (HSTS-ready for TLS-terminated prod).
 app.use(helmet({ contentSecurityPolicy: false }));
