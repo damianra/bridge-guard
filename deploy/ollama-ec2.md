@@ -46,8 +46,12 @@ curl http://<ec2>:11434/api/tags   # verificar que el modelo está
 
 1. AMI con drivers NVIDIA (Deep Learning AMI o instalar driver).
 2. **NVIDIA Container Toolkit**: `sudo apt install nvidia-container-toolkit`
-   + `sudo nvidia-ctk runtime configure --runtime=docker` + restart docker.
-3. Verificar: `docker run --rm --gpus all ollama/ollama ollama --version`.
+   (en AMIs sin el repo NVIDIA hay que agregarlo primero — ver docs del
+   toolkit) + `sudo nvidia-ctk runtime configure --runtime=docker`
+   + restart docker.
+3. Verificar GPU passthrough: `docker run --rm --gpus all ollama/ollama
+   --version` arranca, pero la prueba real es `nvidia-smi` en el host y
+   un `ollama run` cargando el modelo en VRAM.
 
 ## Red / seguridad (uso interno, sin dominio público)
 
@@ -59,7 +63,8 @@ curl http://<ec2>:11434/api/tags   # verificar que el modelo está
   privadas dentro del VPC, no hace falta dominio ni IP elástica si la
   EC2 no se recrea (si puede recrearse, IP elástica o DNS interno).
 - Postgres puede correr en el host de la app vía compose (red interna,
-  puerto 5432 solo en 127.0.0.1) — o apuntar `DATABASE_URL_*` a RDS.
+  puerto 5432 solo en 127.0.0.1) — para RDS, editar `DATABASE_URL_*`
+  en el bloque `environment:` del compose (esa sección pisa a `.env`).
 
 ## TLS interno (si se requiere HTTPS)
 
@@ -87,4 +92,5 @@ App `.env` correspondiente: `TRUST_PROXY=1`, `CORS_ORIGIN=https://bridgeguard.<d
 1. EC2 Ollama: docker + toolkit (GPU) + contenedor arriba + `ollama pull`.
 2. Host app: `docker compose up -d` (db init automática; `SEED_DEMO=false` si no se quiere seed).
 3. `.env` de la app: `OLLAMA_URL` a la IP privada de la EC2, `TRUST_PROXY=1` si hay nginx.
-4. Verificar `GET /health` (sondea Ollama + DBs) y `GET /api/metrics`.
+4. Verificar `GET /ready` (sondea Ollama + los 3 pools de DB) y
+   `GET /api/metrics`.
