@@ -6,8 +6,16 @@ import path from 'node:path';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const MODE = process.env.CLOUD_LLM_MODE || 'devin';
-const TIMEOUT_MS = Number(process.env.DEVIN_TIMEOUT_MS || 120_000);
+// T60: provider-agnostic. Env is read lazily per call (long-lived
+// server stays consistent; tests can stub fetch + env). Modes:
+//   devin     — Devin CLI child process (internal testing default)
+//   openai    — OpenAI-compatible /chat/completions (OpenAI, Groq,
+//               Together, Azure, llama.cpp server, vLLM…)
+//   anthropic — Claude /v1/messages
+//   anything else → simulated fallback
+const mode = () => process.env.CLOUD_LLM_MODE || 'devin';
+const DEVIN_TIMEOUT_MS = () => Number(process.env.DEVIN_TIMEOUT_MS || 120_000);
+const CLOUD_TIMEOUT_MS = () => Number(process.env.CLOUD_LLM_TIMEOUT_MS || 120_000);
 const CLOUD_CWD = path.join(os.tmpdir(), 'bridgeguard-cloud');
 
 const SYSTEM_WRAPPER = {
@@ -51,8 +59,8 @@ async function callDevinCLI(offuscatedText, lang = 'en') {
     );
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      reject(new Error(`devin timeout (${TIMEOUT_MS}ms)`));
-    }, TIMEOUT_MS);
+      reject(new Error(`devin timeout (${DEVIN_TIMEOUT_MS()}ms)`));
+    }, DEVIN_TIMEOUT_MS());
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
@@ -65,6 +73,71 @@ async function callDevinCLI(offuscatedText, lang = 'en') {
     });
   });
 }
+
+// The wrapper embeds a "User query:" trailer for the single-string
+// Devin CLI prompt; API providers get it split system/user instead.
+const systemPrompt = (lang) =>
+  (SYSTEM_WRAPPER[lang] ?? SYSTEM_WRAPPER.en)
+    .replace(/\n?(Consulta del usuario|User query):\s*$/, '');
+
+async function callOpenAI(offuscatedText, lang = 'en') {
+  const url = process.env.CLOUD_LLM_URL;
+  const model = process.env.CLOUD_LLM_MODEL;
+  if (!url || !model) throw new Error('CLOUD_LLM_URL/CLOUD_LLM_MODEL no configurados');
+  const res = await fetch(`${url.replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(process.env.CLOUD_LLM_KEY
+        ? { Authorization: `Bearer ${process.env.CLOUD_LLM_KEY}` }
+        : {}),
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.3,
+      messages: [
+        { role: 'system', content: systemPrompt(lang) },
+        { role: 'user', content: offuscatedText },
+      ],
+    }),
+    signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS()),
+  });
+  if (!res.ok) throw new Error(`openai HTTP ${res.status}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content?.trim();
+}
+
+async function callAnthropic(offuscatedText, lang = 'en') {
+  const model = process.env.CLOUD_LLM_MODEL;
+  if (!model) throw new Error('CLOUD_LLM_MODEL no configurado');
+  const base = (process.env.CLOUD_LLM_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
+  const res = await fetch(`${base}/v1/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(process.env.CLOUD_LLM_KEY
+        ? { 'x-api-key': process.env.CLOUD_LLM_KEY }
+        : {}),
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1024,
+      system: systemPrompt(lang),
+      messages: [{ role: 'user', content: offuscatedText }],
+    }),
+    signal: AbortSignal.timeout(CLOUD_TIMEOUT_MS()),
+  });
+  if (!res.ok) throw new Error(`anthropic HTTP ${res.status}`);
+  const data = await res.json();
+  return data.content?.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+}
+
+const PROVIDERS = {
+  devin: callDevinCLI,
+  openai: callOpenAI,
+  anthropic: callAnthropic,
+};
 
 const pick = (map, type) =>
   [...map.keys()].find((p) => p.startsWith(`[${type}_`));
@@ -140,13 +213,14 @@ export async function callCloudLLM(offuscatedText, map, context = {}) {
   log.info({ module: 'cloud-llm', payload: offuscatedText }, 'payload saliente (ofuscado)');
   const lang = context.lang === 'es' ? 'es' : 'en';
 
-  if (MODE === 'devin') {
+  const provider = PROVIDERS[mode()];
+  if (provider) {
     try {
-      const response = await callDevinCLI(offuscatedText, lang);
+      const response = await provider(offuscatedText, lang);
       if (response) return { response, urlProtocolo: '' };
-      log.warn({ module: 'cloud-llm' }, 'devin vacío — fallback a simulado');
+      log.warn({ module: 'cloud-llm', provider: mode() }, 'provider vacío — fallback a simulado');
     } catch (e) {
-      log.warn({ module: 'cloud-llm', err: e.message }, 'devin falló — fallback a simulado');
+      log.warn({ module: 'cloud-llm', provider: mode(), err: e.message }, 'provider falló — fallback a simulado');
     }
   }
   return callSimulated(offuscatedText, map, lang);

@@ -393,9 +393,10 @@ Replace the simulated cloud LLM with the installed Devin CLI as the
   Spanish, cite `[TYPE_HASH6]` placeholders verbatim, never invent values.
 - Neutral cwd (`os.tmpdir()/bridgeguard-cloud`) — the cloud agent must not
   read repo files; the obfuscated payload is the only thing it sees.
-- `CLOUD_LLM_MODE` env (`devin` | `simulated`, default `devin`) and
-  `DEVIN_TIMEOUT_MS` (default 120s). On missing binary, non-zero exit, or
-  timeout → fallback to the existing templates (resilience for the demo).
+- `CLOUD_LLM_MODE` env (`devin` | `openai` | `anthropic` | `simulated`,
+  default `devin`) and `DEVIN_TIMEOUT_MS` (default 120s). On missing
+  binary, non-zero exit, or timeout → fallback to the existing templates
+  (resilience for the demo). T60 added the HTTP providers.
 - Response flows through `reIdentify()` unchanged — placeholders Devin
   cites come back with real values.
 
