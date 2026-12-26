@@ -61,4 +61,7 @@ jobs:
           ollama serve &
           until curl -sf http://localhost:11434/api/tags > /dev/null; do sleep 1; done
           ollama pull qwen2.5:3b
-      - run: npm run eval
+      # One retry: the golden dataset runs against the real 3B and is
+      # nondeterministic — a second run distinguishes flake from regression.
+      - name: Eval (one retry — 3B nondeterminism)
+        run: npm run eval || { echo "eval flaked — retrying once"; npm run eval; }

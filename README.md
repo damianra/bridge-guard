@@ -261,7 +261,58 @@ Also worth trying:
 every push/PR against a seeded postgres:16 service (schema dump +
 ~1600-row minimal dataset in `scripts/ci-*.sql` — regenerate the seed
 with `node scripts/gen-ci-seed.mjs`). The golden-dataset eval runs on
-main-pushes or manual dispatch (it pulls a ~2GB Ollama model).
+main-pushes or manual dispatch (it pulls a ~2GB Ollama model; one retry
+absorbs 3B nondeterminism).
+
+## Ops runbook (T63)
+
+### Backup
+
+`mercadoraiz-db` holds the catalog + `usuarios`/auth; `bridgeguard`
+holds the `consultas_log` audit table — dump both:
+
+```bash
+pg_dump "$DATABASE_URL_PRODUCTOS" -Fc -f mercadoraiz-$(date +%F).dump
+pg_dump "$DATABASE_URL_LOG"       -Fc -f bridgeguard-log-$(date +%F).dump
+
+# with compose (dumps run inside the db container; -T = no TTY,
+# required for binary -Fc output through stdout):
+docker compose exec -T db pg_dump -U mercadoraiz -Fc mercadoraiz-db > mercadoraiz.dump
+docker compose exec -T db pg_dump -U mercadoraiz -Fc bridgeguard    > bridgeguard.dump
+```
+
+Restore: `pg_restore -d "$DATABASE_URL_PRODUCTOS" file.dump` — or
+through compose: `docker compose exec -T db pg_restore -U mercadoraiz
+-d <db> < file.dump`.
+
+### Rotating secrets
+
+- `JWT_SECRET` — safe to rotate any time; invalidates live access
+  tokens, but refresh tokens are opaque DB-stored secrets and survive —
+  users stay logged in transparently. To kill one account entirely:
+  bump `token_version` **and** revoke its refresh tokens:
+  `UPDATE usuarios SET token_version = token_version + 1 WHERE id = <id>;
+   UPDATE refresh_tokens SET revocado = 1 WHERE usuario_id = <id>;`
+- `AUDIT_ENCRYPTION_KEY` — decrypts the obfuscated prompts stored in
+  `consultas_log`. Rotating it makes historical audit rows
+  undecryptable — archive the old key if audit history matters.
+- `POSTGRES_PASSWORD` / `CLOUD_LLM_KEY` — rotate at the provider side,
+  then update `.env` and restart.
+
+### Restart ordering
+
+DB → Ollama (remote EC2) → app. The app boots without them but
+`GET /ready` stays red until each probe answers; no restart needed —
+probes recover on their own. Compose enforces DB ordering via
+healthcheck (Ollama is remote and outside compose).
+
+### Remote Ollama
+
+Point `OLLAMA_URL=http://<ec2-private-ip>:11434` in `.env` — sizing,
+GPU toolkit and security groups live in `deploy/ollama-ec2.md`. The
+`/ready` probe confirms reachability; no app restart needed if the EC2
+flaps, but the app itself only reads `OLLAMA_URL` at boot — restart
+after changing it.
 
 ## Architecture
 
