@@ -122,9 +122,24 @@ podman run --rm -d --name bridgeguard --network=host \
 is never exercised; only set it if the API is consumed cross-origin.
 
 Verified end-to-end in-container: `/ready` green (3 DB pools + Ollama),
-login → `/analizar` VERDE→NUBE, `GET /` serves the SPA. No compose
-file: the DB intentionally lives in the shared `mercadoraiz-db`
-container (SPEC §3), so compose would only wrap `podman run`.
+login → `/analizar` VERDE→NUBE, `GET /` serves the SPA.
+
+### Compose (production internal deploy — T61)
+
+`docker-compose.yml` brings up `app` + `db` (postgres:16 self-initializes
+both databases, schema, views and the demo seed on first boot).
+Ollama stays **remote** — the app reaches it via `OLLAMA_URL` pointing
+at the dedicated EC2 (see `deploy/ollama-ec2.md` for instance sizing,
+GPU toolkit, security groups and internal TLS behind nginx).
+
+```bash
+docker compose up -d                          # app + db (prod topology)
+docker compose --profile local up -d          # + ollama container, dev only
+SEED_DEMO=false docker compose up -d          # skip the demo seed
+```
+
+For the single-container variant (external DB + Ollama), the plain
+`podman run` above still works — compose is the reproducible path.
 
 ## Demo users
 

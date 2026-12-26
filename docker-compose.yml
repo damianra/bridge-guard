@@ -1,0 +1,63 @@
+# BridgeGuard — fullstack compose (T61).
+# Uso interno empresarial: app containerizada en un host; Ollama corre
+# en una EC2 dedicada (ver deploy/ollama-ec2.md). Para dev local sin
+# EC2, levantar también el servicio ollama con el profile `local`:
+#   docker compose --profile local up -d
+# La DB se inicializa sola en el primer boot (deploy/db-init.sh):
+# esquema + vistas + seed demo (SEED_DEMO=false para producción limpia).
+
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      # Las URLs de DB apuntan al servicio interno, no a localhost.
+      DATABASE_URL_PRODUCTOS: postgres://mercadoraiz:${POSTGRES_PASSWORD:-dev-local-2026}@db:5432/mercadoraiz-db
+      DATABASE_URL_LOG: postgres://mercadoraiz:${POSTGRES_PASSWORD:-dev-local-2026}@db:5432/bridgeguard
+      # En prod: http://<ec2-ollama>:11434 — ver deploy/ollama-ec2.md
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:4000}
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mercadoraiz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev-local-2026}
+      POSTGRES_DB: mercadoraiz-db
+      SEED_DEMO: ${SEED_DEMO:-true}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/db-init.sh:/docker-entrypoint-initdb.d/00-init.sh:ro
+      - ./scripts:/init-scripts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mercadoraiz -d mercadoraiz-db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Solo localhost — la app llega por la red interna del compose.
+    # DB_PORT por si el host ya corre postgres en 5432.
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    restart: unless-stopped
+
+  # Dev local sin EC2 — no usar en el host de producción.
+  ollama:
+    image: ollama/ollama
+    profiles: ["local"]
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
+volumes:
+  pgdata:
+  ollama_data:
