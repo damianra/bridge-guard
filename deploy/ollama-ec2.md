@@ -24,7 +24,8 @@ caer. El binario nativo con systemd es más simple y más barato:
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh   # binario + systemd unit
-sudo systemctl enable --now ollama
+# el instalador ya habilita y arranca el servicio — verificar con:
+sudo systemctl status ollama
 ```
 
 Configuración via override de systemd:
@@ -59,8 +60,8 @@ docker run -d --name ollama --network host --gpus all \
 docker exec ollama ollama pull qwen2.5:3b
 ```
 
-(`--network host` evita el NAT del port mapping; `--gpus all` solo con
-GPU + toolkit — ver abajo.)
+(`--network host` evita el NAT del port mapping — solo Linux Docker;
+`--gpus all` solo con GPU + toolkit — ver abajo.)
 
 ### Requisitos GPU (si aplica)
 
