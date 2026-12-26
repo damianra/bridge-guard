@@ -254,6 +254,7 @@ Also worth trying:
 | `npm run initdb` | Create `bridgeguard` DB + `consultas_log` (idempotent) |
 | `npm run test` | Vitest suite |
 | `npm run eval` | Golden-dataset eval vs real classifier — confusion matrix, ≥90% + zero-escape gate |
+| `npm run test:e2e` | Playwright smoke (T62): login → prompt → semáforo + clean response. **Not in CI** — requires postgres + Ollama up; optional gate for release demos |
 | `npm run build` | Production build |
 
 **CI**: `.github/workflows/ci.yml` runs `npm test` + `npm run build` on

@@ -22,7 +22,7 @@ export default function SemaforoIndicator({ color, ruta }) {
   if (!color || !COLORS[color]) return null;
   const c = COLORS[color];
   return (
-    <div className="flex items-center gap-2">
+    <div data-testid="semaforo" className="flex items-center gap-2">
       <span className={`w-3 h-3 rounded-full ${c.dot}`} />
       <span className={`text-sm font-semibold ${c.text}`}>{t(c.key)}</span>
       {['LOCAL', 'NUBE'].includes(ruta) && (
