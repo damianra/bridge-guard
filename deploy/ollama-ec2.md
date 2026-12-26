@@ -9,49 +9,94 @@ Esta EC2 corre **solo Ollama** (qwen2.5:3b por defecto).
 | Opción | Specs | Cuándo |
 |---|---|---|
 | **Recomendado** `g4dn.xlarge` | 4 vCPU, 16 GB RAM, GPU T4 16 GB | Concurrencia real: `OLLAMA_NUM_PARALLEL>1`, respuestas rápidas |
-| **Mínimo** `t3.large` | 2 vCPU, 8 GB RAM, sin GPU | Demo/1 usuario a la vez — Ollama serializa generaciones, ~10-20 tok/s en CPU para un 3B cuantizado |
+| **Mínimo** `t3.large` | 2 vCPU, 8 GB RAM, sin GPU | Demo/1 usuario a la vez — Ollama serializa generaciones; medido ~114 tok/s de prompt-processing en CPU (contextos grandes tardan ~13 s solo en evaluarse) |
 | Host de la app | `t3.small` (2 vCPU, 2 GB) | Alcanza y sobra — la app no carga el modelo |
 
 El modelo qwen2.5:3b ocupa ~2 GB en disco (cuantizado); con GPU entra
 entero en VRAM. Si el modelo escala a 7B+, subir a `g4dn.2xlarge` o
 `g5.xlarge`.
 
-## Contenedor Ollama (características requeridas)
+## Instalación bare-metal (recomendada)
 
-Imagen oficial `ollama/ollama`. Configuración que debe llevar:
+En una EC2 de propósito único, Docker no aporta nada: un daemon extra
+(~100-150 MB RAM), port mapping innecesario y otro runtime que puede
+caer. El binario nativo con systemd es más simple y más barato:
 
 ```bash
-docker run -d --name ollama \
-  --gpus all \                       # solo si la instancia tiene GPU + toolkit
-  -p 11434:11434 \
-  -v ollama_data:/root/.ollama \    # modelos persistidos
-  -e OLLAMA_HOST=0.0.0.0 \
-  -e OLLAMA_NUM_PARALLEL=2 \        # concurrent generations (GPU)
-  -e OLLAMA_KEEP_ALIVE=24h \        # modelo siempre caliente
-  -e OLLAMA_MAX_LOADED_MODELS=1 \
+curl -fsSL https://ollama.com/install.sh | sh   # binario + systemd unit
+# el instalador ya habilita y arranca el servicio — verificar con:
+sudo systemctl status ollama
+```
+
+Configuración via override de systemd:
+
+```ini
+# /etc/systemd/system/ollama.service.d/override.conf
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0"
+Environment="OLLAMA_KEEP_ALIVE=24h"        # modelo siempre caliente
+Environment="OLLAMA_NUM_PARALLEL=2"        # solo con GPU; en CPU dejar 1
+Environment="OLLAMA_MAX_LOADED_MODELS=1"
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl restart ollama
+ollama pull qwen2.5:3b                     # ~2 GB, una sola vez
+curl http://localhost:11434/api/tags       # verificar
+```
+
+Logs con `journalctl -u ollama -f`; updates = re-correr `install.sh`.
+
+### Alternativa Docker
+
+Solo si se quiere consistencia con el host de la app (version pinning
+del binario):
+
+```bash
+docker run -d --name ollama --network host --gpus all \
+  -v ollama_data:/root/.ollama \
+  -e OLLAMA_KEEP_ALIVE=24h -e OLLAMA_MAX_LOADED_MODELS=1 \
   ollama/ollama
-```
-
-En CPU-only (`t3.large`): omitir `--gpus all` y dejar
-`OLLAMA_NUM_PARALLEL=1` — paralelizar en CPU empeora la latencia.
-
-Post-deploy:
-
-```bash
 docker exec ollama ollama pull qwen2.5:3b
-curl http://<ec2>:11434/api/tags   # verificar que el modelo está
 ```
+
+(`--network host` evita el NAT del port mapping — solo Linux Docker;
+`--gpus all` solo con GPU + toolkit — ver abajo.)
 
 ### Requisitos GPU (si aplica)
 
 1. AMI con drivers NVIDIA (Deep Learning AMI o instalar driver).
-2. **NVIDIA Container Toolkit**: `sudo apt install nvidia-container-toolkit`
-   (en AMIs sin el repo NVIDIA hay que agregarlo primero — ver docs del
-   toolkit) + `sudo nvidia-ctk runtime configure --runtime=docker`
-   + restart docker.
-3. Verificar GPU passthrough: `docker run --rm --gpus all ollama/ollama
-   --version` arranca, pero la prueba real es `nvidia-smi` en el host y
-   un `ollama run` cargando el modelo en VRAM.
+2. **Instalación nativa**: Ollama detecta la GPU solo — no hace falta
+   toolkit de contenedores. **Con Docker**: `sudo apt install
+   nvidia-container-toolkit` (en AMIs sin el repo NVIDIA hay que
+   agregarlo primero) + `sudo nvidia-ctk runtime configure
+   --runtime=docker` + restart docker.
+3. Verificar: `nvidia-smi` en el host muestra la T4, y `journalctl -u
+   ollama` reporta `CUDA` al cargar el modelo.
+
+## Limitaciones entre consultas (leer antes de dimensionar)
+
+1. **Serialización en CPU**: `OLLAMA_NUM_PARALLEL>1` solo rinde con
+   GPU. En CPU los slots compiten por los mismos cores — paralelizar
+   empeora la latencia de todas las requests. CPU-only = efectivamente
+   una generación a la vez; N usuarios concurrentes → fila.
+2. **Timeout del lado de la app**: el default `OLLAMA_TIMEOUT_MS=15000`
+   no alcanza en CPU con contextos grandes — medido en vivo: ~114 tok/s
+   de prompt-processing → ~1.800 tokens de contexto ya consumen ~13 s
+   antes de generar el primer token; la request murió con 500 a los 15 s.
+   Recomendación: **CPU-only → 60-120 s; GPU → 15-30 s** alcanzan.
+3. **`num_ctx` trunca silenciosamente**: contextos que exceden la
+   ventana del modelo se recortan sin error — el síntoma son respuestas
+   degradadas (pierde el principio del contexto), no un HTTP 4xx.
+4. **RAM vs modelo**: el 3B cuantizado son ~2-3 GB residentes con
+   `KEEP_ALIVE`; en instancias chicas el riesgo es OOM del host si se
+   carga otra cosa, no el modelo en sí.
+5. **Sin auth ni TLS nativos**: el puerto 11434 queda expuesto a quien
+   lo alcance — cerrarlo por Security Group (ver abajo), nunca público.
+6. **Techo del 3B** (no lo arregla el hardware): drift a portugués en
+   respuestas largas, recálculo ocasional pese a "citá los valores", sin
+   tool-calling confiable. El pipeline ya compensa esto con la capa
+   determinística — más GPU solo acelera, no mejora la calidad.
 
 ## Red / seguridad (uso interno, sin dominio público)
 
@@ -89,8 +134,11 @@ App `.env` correspondiente: `TRUST_PROXY=1`, `CORS_ORIGIN=https://bridgeguard.<d
 
 ## Checklist de arranque
 
-1. EC2 Ollama: docker + toolkit (GPU) + contenedor arriba + `ollama pull`.
+1. EC2 Ollama: `install.sh` + systemd override + `ollama pull` (o
+   contenedor si se eligió Docker).
 2. Host app: `docker compose up -d` (db init automática; `SEED_DEMO=false` si no se quiere seed).
-3. `.env` de la app: `OLLAMA_URL` a la IP privada de la EC2, `TRUST_PROXY=1` si hay nginx.
+3. `.env` de la app: `OLLAMA_URL` a la IP privada de la EC2,
+   `OLLAMA_TIMEOUT_MS` acorde al tier (60-120 s CPU / 15-30 s GPU),
+   `TRUST_PROXY=1` si hay nginx.
 4. Verificar `GET /ready` (sondea Ollama + los 3 pools de DB) y
    `GET /api/metrics`.
