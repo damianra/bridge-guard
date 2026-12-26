@@ -281,13 +281,18 @@ docker compose exec -T db pg_dump -U mercadoraiz -Fc mercadoraiz-db > mercadorai
 docker compose exec -T db pg_dump -U mercadoraiz -Fc bridgeguard    > bridgeguard.dump
 ```
 
-Restore: `pg_restore -d <db> <file>.dump`.
+Restore: `pg_restore -d "$DATABASE_URL_PRODUCTOS" file.dump` — or
+through compose: `docker compose exec -T db pg_restore -U mercadoraiz
+-d <db> < file.dump`.
 
 ### Rotating secrets
 
-- `JWT_SECRET` — safe to rotate any time; invalidates every live session
-  on restart (users just log in again). Bump `token_version` on a user
-  row to kill one account's tokens without a global logout.
+- `JWT_SECRET` — safe to rotate any time; invalidates live access
+  tokens, but refresh tokens are opaque DB-stored secrets and survive —
+  users stay logged in transparently. To kill one account entirely:
+  bump `token_version` **and** revoke its refresh tokens:
+  `UPDATE usuarios SET token_version = token_version + 1 WHERE id = <id>;
+   UPDATE refresh_tokens SET revocado = 1 WHERE usuario_id = <id>;`
 - `AUDIT_ENCRYPTION_KEY` — decrypts the obfuscated prompts stored in
   `consultas_log`. Rotating it makes historical audit rows
   undecryptable — archive the old key if audit history matters.
@@ -298,7 +303,8 @@ Restore: `pg_restore -d <db> <file>.dump`.
 
 DB → Ollama (remote EC2) → app. The app boots without them but
 `GET /ready` stays red until each probe answers; no restart needed —
-probes recover on their own. Compose enforces ordering via healthcheck.
+probes recover on their own. Compose enforces DB ordering via
+healthcheck (Ollama is remote and outside compose).
 
 ### Remote Ollama
 
