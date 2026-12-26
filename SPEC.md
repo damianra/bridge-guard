@@ -467,16 +467,16 @@ it" into a measured gate.
   mask strategy that has no PII-shaped tokens).
 - Golden dataset runs are NOT persisted to consultas_log.
 
-### TASK 59: Per-IP rate limit on /api/auth/login
+### TASK 59: Trust-proxy for real client IPs behind the reverse proxy
 
-The only accepted security gap left (documented under TASK 23): the
-per-account lockout mitigates targeted brute force but distributed
-password-spraying is unthrottled. Add an IP-based window counter to
-the login route (complements, not replaces, the account lockout).
-Reuses the existing rate-limit middleware store (T34); configured via
-env like the other limiters. Internal-enterprise deployment assumes
-proxied traffic — honor `X-Forwarded-For` only behind
-`TRUST_PROXY=1` (already the Express convention).
+The TASK-23 gap note predates T34: `loginLimiter` (20 failed
+attempts/15 min per IP, successful logins not counted) is already
+mounted on `/api/auth/login`. What remains for production: behind the
+internal nginx, every request arrives with the proxy's IP, so all
+IP-based limiters (login, AI, refresh) collapse to a single client.
+`TRUST_PROXY` env → `app.set('trust proxy', N)` — `1` for the standard
+single internal hop; unset/false keeps direct-connection semantics.
+Declared in `.env.example` + `.env.production.example`.
 
 ### TASK 60: Provider-agnostic cloud LLM
 
